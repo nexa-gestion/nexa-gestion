@@ -255,7 +255,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.39';
+  var VER='v4.40';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -8528,9 +8528,11 @@ var _OC_BARRIOS=[{"id":1921,"nombre":"Las Tacuaritas","rings":[[[-27.400461,-55.
   function _cfgBarrioForm(c,emps){
     var ed=!!c.id;
     var empSel='<select id="cbf-emp"><option value="">—</option>'+emps.map(function(e){return '<option'+(c.empresa_sugerida===e.nombre?' selected':'')+'>'+esc(e.nombre)+'</option>';}).join('')+'</select>';
+    var tipoVal=(c.tipo==='CHACRA')?'CHACRA':'BARRIO';
+    var tipoSel='<div><label class="l">Tipo</label><select id="cbf-tipo"><option value="BARRIO"'+(tipoVal==='BARRIO'?' selected':'')+'>BARRIO</option><option value="CHACRA"'+(tipoVal==='CHACRA'?' selected':'')+'>CHACRA</option></select></div>';
     var h='<h2>'+(ed?'Editar':'Nuevo')+' barrio</h2><div class="fsgrid">'
       +_cfgInput('cbf-nombre','Nombre',c.nombre,'ej: CH 159 / Itaembé Guazú')
-      +_cfgInput('cbf-tipo','Tipo',c.tipo,'ej: CHACRA / BARRIO',true)
+      +tipoSel
       +'<div><label class="l">Empresa sugerida <span class="muted">(opcional)</span></label>'+empSel+'</div>'
       +_cfgInput('cbf-nodo','Nodo',c.nodo,'',true)
       +'<div><label class="l">Estado</label><select id="cbf-act"><option value="1"'+(c.activo!==false?' selected':'')+'>Activo</option><option value="0"'+(c.activo===false?' selected':'')+'>Inactivo</option></select></div>'
@@ -8542,7 +8544,7 @@ var _OC_BARRIOS=[{"id":1921,"nombre":"Las Tacuaritas","rings":[[[-27.400461,-55.
       var nombre=document.getElementById('cbf-nombre').value.trim(); if(!nombre){ document.getElementById('cbf-err').textContent='Poné el nombre.'; return; }
       var body={ nombre:nombre, tipo:document.getElementById('cbf-tipo').value.trim()||null, empresa_sugerida:document.getElementById('cbf-emp').value||null, nodo:document.getElementById('cbf-nodo').value.trim()||null, activo:(document.getElementById('cbf-act').value==='1') };
       var btn=this; btn.disabled=true; var prom=ed?sbPatch('barrios?id=eq.'+c.id,body):sbPost('barrios',body);
-      prom.then(function(r){ if(!Array.isArray(r)||!r.length)throw 0; cerrarModal(); toast('Barrio guardado ✓'); _cfgReloadRef(); vConfig(); }).catch(function(){ btn.disabled=false; document.getElementById('cbf-err').textContent='No se pudo guardar.'; });
+      prom.then(function(r){ if(!Array.isArray(r)||!r.length){ var m=(r&&(r.message||r.hint))?(': '+(r.message||r.hint)):'.'; document.getElementById('cbf-err').textContent='No se pudo guardar'+m; btn.disabled=false; return; } cerrarModal(); toast('Barrio guardado ✓'); _cfgReloadRef(); vConfig(); }).catch(function(){ btn.disabled=false; document.getElementById('cbf-err').textContent='No se pudo guardar (revisá la conexión).'; });
     });
     var del=document.getElementById('cbf-del'); if(del) del.addEventListener('click',function(){ if(this.getAttribute('data-ok')!=='1'){this.setAttribute('data-ok','1');this.textContent='¿Eliminar? Tocá de nuevo';return;} fetch(SB_URL+'/rest/v1/barrios?id=eq.'+c.id,{method:'DELETE',headers:H}).then(function(r){ if(!r.ok)throw 0; cerrarModal(); toast('Barrio eliminado'); _cfgReloadRef(); vConfig(); }).catch(function(){ toast('No se pudo eliminar (¿está en uso?). Probá desactivarlo.'); }); });
   }
