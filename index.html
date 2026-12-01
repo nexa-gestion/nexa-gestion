@@ -255,7 +255,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.40';
+  var VER='v4.41';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -4317,7 +4317,7 @@
       +'<select id="inf-cuad" style="width:auto">'+cuadOpts+'</select>'
       +'<button class="btn btn-2" id="inf-mes">Este mes</button><button class="btn btn-2" id="inf-hoy">Hoy</button>'
       +'<button class="btn btn-pri" id="inf-go">Actualizar</button></div>'
-      +'<div class="toolbar" style="justify-content:space-between;flex-wrap:wrap"><div id="inf-tabs" style="display:flex;gap:8px">'+['rendimiento|📊 Rendimiento','materiales|🔧 Consumo de materiales','manoobra|📋 Mano de obra'].map(function(t){var p=t.split('|');return '<button class="btn '+(infState.tab===p[0]?'btn-pri':'btn-2')+'" data-tab="'+p[0]+'">'+p[1]+'</button>';}).join('')+'</div>'
+      +'<div class="toolbar" style="justify-content:space-between;flex-wrap:wrap"><div id="inf-tabs" style="display:flex;gap:8px;flex-wrap:wrap">'+['altas|🏠 Altas del mes','rendimiento|📊 Rendimiento','materiales|🔧 Consumo de materiales','manoobra|📋 Mano de obra'].map(function(t){var p=t.split('|');return '<button class="btn '+(infState.tab===p[0]?'btn-pri':'btn-2')+'" data-tab="'+p[0]+'">'+p[1]+'</button>';}).join('')+'</div>'
       +'<div style="display:flex;gap:8px"><button class="btn btn-2" id="inf-csv">⬇️ Excel (CSV)</button><button class="btn btn-2" id="inf-print">🖨️ Imprimir / PDF</button></div></div>'
       +'<div id="inf-cont"></div>';
     function leer(){ infState.desde=document.getElementById('inf-desde').value; infState.hasta=document.getElementById('inf-hasta').value; infState.cuad=document.getElementById('inf-cuad').value; }
@@ -4331,6 +4331,7 @@
   }
   function infRender(){
     var cont=document.getElementById('inf-cont'); if(!cont) return; _infExp=null; cont.innerHTML='<div class="center"><div class="spin"></div></div>';
+    if(infState.tab==='altas') return infAltas(cont);
     if(infState.tab==='materiales') return infMateriales(cont);
     if(infState.tab==='manoobra') return infManoObra(cont);
     return infRendimiento(cont);
@@ -4392,6 +4393,95 @@
       var cols=[{k:'mo',t:'Mano de obra',sort:function(r){return r.nombre;},r:function(r){return '<b>'+esc(r.nombre)+'</b>';}},{k:'cant',t:'Cantidad',sort:function(r){return r.cant;},r:function(r){return '<b>'+(r.cant%1?r.cant.toFixed(2):r.cant)+'</b>';}}];
       cont.innerHTML='<div id="inf-mo-t"></div>'; gridRender(document.getElementById('inf-mo-t'),cols,rows,{key:'inf-mo',note:rows.length+' conceptos · '+_infPeriodo()});
       _infExp={ name:'mano_obra_'+infState.desde+'_a_'+infState.hasta, data:[['Mano de obra','Cantidad']].concat(rows.map(function(r){return [r.nombre,(r.cant%1?r.cant.toFixed(2):r.cant)];})) };
+    });
+  }
+
+  // ── INFORME DE ALTAS DEL MES ──
+  function infAltas(cont){
+    var cuadF=infState.cuad?('&cuadrilla_id=eq.'+infState.cuad):'';
+    var sel='select=id,numero,estado,parcial,fin_tec_at,fecha_agendada,recuperable,cuadrilla_id,motivo_cancelacion,motivo_id,cliente_id,cuadrillas(nombre),motivos_ot(nombre),clientes(nombre,apellido,telefono,telefono_alt,barrio,domicilio_full)';
+    sbGetAll('ordenes_trabajo?'+sel+'&tipo=eq.INSTALACION&fin_tec_at=gte.'+infState.desde+'&fin_tec_at=lte.'+infState.hasta+'T23:59:59'+cuadF).then(function(d){
+      d=Array.isArray(d)?d:[];
+      var fin=[], noc=[];
+      d.forEach(function(o){ if(o.estado==='FINALIZADA') fin.push(o); else if(o.estado==='CANCELADA'||o.estado==='NO_REALIZADA') noc.push(o); });
+      var totInt=fin.length+noc.length, pct=totInt?Math.round(fin.length/totInt*100):0;
+      var byC={}; fin.forEach(function(o){ var nom=o.cuadrillas?o.cuadrillas.nombre:'(sin asignar)'; byC[nom]=(byC[nom]||0)+1; });
+      var cuadRows=Object.keys(byC).map(function(k){return {nom:k,n:byC[k]};}).sort(function(a,b){return b.n-a.n;});
+      var byM={}; noc.forEach(function(o){ var m=(o.motivo_cancelacion&&o.motivo_cancelacion.trim())||(o.motivos_ot&&o.motivos_ot.nombre)||'(sin motivo)'; byM[m]=(byM[m]||0)+1; });
+      var motRows=Object.keys(byM).map(function(k){return {nom:k,n:byM[k]};}).sort(function(a,b){return b.n-a.n;});
+      window._altasData={desde:infState.desde,hasta:infState.hasta,alt:fin.length,noc:noc.length,pct:pct,tot:totInt,cuad:cuadRows,mot:motRows};
+      _infExp={ name:'no_concretadas_'+infState.desde+'_a_'+infState.hasta, data:[['OT','Cliente','Telefono','Barrio','Domicilio','Cuadrilla','Fecha','Motivo','En seguimiento']].concat(noc.map(function(o){ var c=o.clientes||{}; return [ (o.numero||o.id), ((c.nombre||'')+' '+(c.apellido||'')).trim(), (c.telefono||c.telefono_alt||''), (c.barrio||''), (c.domicilio_full||''), (o.cuadrillas?o.cuadrillas.nombre:''), fmtFecha(o.fin_tec_at||o.fecha_agendada), ((o.motivo_cancelacion&&o.motivo_cancelacion.trim())||(o.motivos_ot&&o.motivos_ot.nombre)||''), (o.recuperable?'Si':'No') ]; })) };
+      var h='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">'
+        +_infKpi(fin.length,'Altas efectivas','#16a34a')
+        +_infKpi(noc.length,'No concretadas','#dc2626')
+        +_infKpi(pct+'%','Efectividad','#0891b2')
+        +_infKpi(totInt,'Intentos de alta','#2563eb')+'</div>';
+      h+='<div class="toolbar" style="margin:0 0 10px;align-items:center;gap:10px"><button class="btn btn-pri" id="alt-img">⬇️ Descargar imagen (WhatsApp)</button><span class="muted" style="font-size:12px">'+_infPeriodo()+' · usá «Este mes» para el informe mensual</span></div>';
+      h+='<div class="card" style="height:300px;padding:10px;margin-bottom:14px"><canvas id="alt-canvas"></canvas></div>';
+      h+='<h3 style="margin:6px 0">Motivos de las no concretadas</h3><div id="alt-mot"></div>';
+      h+='<h3 style="margin:16px 0 4px">Listado para seguimiento</h3><p class="sub" style="margin:0 0 8px">Las que no se pudieron hacer. «A solucionar» = ya cargada en el circuito de recuperables. Exportá con «Excel (CSV)» para seguimiento.</p><div id="alt-lista"></div>';
+      cont.innerHTML=h;
+      ensureChartJs(function(){ var cv=document.getElementById('alt-canvas'); if(!cv)return; if(window._altChart){try{window._altChart.destroy();}catch(e){}} window._altChart=new Chart(cv.getContext('2d'),{type:'bar',data:{labels:cuadRows.map(function(r){return r.nom;}),datasets:[{label:'Altas efectivas',data:cuadRows.map(function(r){return r.n;}),backgroundColor:'#1B3B8B',borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},title:{display:true,text:'Instalaciones por cuadrilla ('+fin.length+')'}},scales:{y:{beginAtZero:true,ticks:{precision:0}}}}}); });
+      var mcols=[{k:'m',t:'Motivo',sort:function(r){return r.nom;},r:function(r){return '<b>'+esc(r.nom)+'</b>';}},{k:'n',t:'Cantidad',sort:function(r){return r.n;},r:function(r){return '<span style="color:#dc2626;font-weight:700">'+r.n+'</span>';}}];
+      gridRender(document.getElementById('alt-mot'),mcols,motRows,{key:'alt-mot',note:motRows.length+' motivos · '+noc.length+' no concretadas'});
+      var lcols=[
+        {k:'ot',t:'OT',sort:function(r){return r.numero||r.id;},r:function(r){return '<a href="#" class="alt-ot" data-id="'+r.id+'">#'+(r.numero||r.id)+'</a>';}},
+        {k:'cli',t:'Cliente',sort:function(r){var c=r.clientes||{};return (c.nombre||'')+' '+(c.apellido||'');},r:function(r){var c=r.clientes||{};return '<b>'+esc(((c.nombre||'')+' '+(c.apellido||'')).trim()||'—')+'</b>';}},
+        {k:'tel',t:'Teléfono',sort:function(r){var c=r.clientes||{};return c.telefono||c.telefono_alt||'';},r:function(r){var c=r.clientes||{};var t=c.telefono||c.telefono_alt||'';return t?('<a href="https://wa.me/549'+String(t).replace(/[^0-9]/g,'')+'" target="_blank">'+esc(t)+'</a>'):'—';}},
+        {k:'bar',t:'Barrio',sort:function(r){var c=r.clientes||{};return c.barrio||'';},r:function(r){var c=r.clientes||{};return esc(c.barrio||'—');}},
+        {k:'dom',t:'Domicilio',sort:function(r){var c=r.clientes||{};return c.domicilio_full||'';},r:function(r){var c=r.clientes||{};return esc(c.domicilio_full||'—');}},
+        {k:'cu',t:'Cuadrilla',sort:function(r){return r.cuadrillas?r.cuadrillas.nombre:'';},r:function(r){return esc(r.cuadrillas?r.cuadrillas.nombre:'—');}},
+        {k:'fe',t:'Fecha',sort:function(r){return r.fin_tec_at||r.fecha_agendada||'';},r:function(r){return fmtFecha(r.fin_tec_at||r.fecha_agendada);}},
+        {k:'mo',t:'Motivo',sort:function(r){return r.motivo_cancelacion||(r.motivos_ot&&r.motivos_ot.nombre)||'';},r:function(r){return esc((r.motivo_cancelacion&&r.motivo_cancelacion.trim())||(r.motivos_ot&&r.motivos_ot.nombre)||'—');}},
+        {k:'re',t:'Seguim.',sort:function(r){return r.recuperable?1:0;},r:function(r){return r.recuperable?'<span style="color:#16a34a;font-weight:700">A solucionar ✓</span>':'<span class="muted">—</span>';}}
+      ];
+      gridRender(document.getElementById('alt-lista'),lcols,noc,{key:'alt-lista',note:noc.length+' no concretadas · '+_infPeriodo()});
+      var ib=document.getElementById('alt-img'); if(ib) ib.addEventListener('click',_altasDescargarImg);
+      Array.prototype.forEach.call(document.querySelectorAll('.alt-ot'),function(a){ a.addEventListener('click',function(e){ e.preventDefault(); detalleOT(a.getAttribute('data-id')); }); });
+    });
+  }
+  function ensureHtml2canvas(cb){ if(window.html2canvas){cb();return;} var s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'; s.onload=function(){cb();}; s.onerror=function(){toast('No se pudo cargar el generador de imagen.');}; document.head.appendChild(s); }
+  function _altasBarsHTML(rows,color,track){
+    var mx=rows.reduce(function(m,r){return Math.max(m,r.n);},0)||1, out='';
+    rows.forEach(function(r){ var w=Math.max(6, r.n/mx*100);
+      out+='<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">'
+        +'<div style="flex:0 0 360px;text-align:right;font-size:22px;font-weight:600;color:#2a3850">'+esc(r.nom)+'</div>'
+        +'<div style="flex:1;background:'+track+';border-radius:9px;height:38px"><div style="height:100%;border-radius:9px;width:'+w+'%;background:'+color+'"></div></div>'
+        +'<div style="flex:0 0 46px;font-size:26px;font-weight:900;color:'+color+'">'+r.n+'</div></div>';
+    });
+    return out;
+  }
+  function _altasBuildCard(D){
+    var per=fmtFecha(D.desde)+' al '+fmtFecha(D.hasta);
+    var card=document.createElement('div');
+    card.style.cssText='position:absolute;left:-10000px;top:0;width:1080px;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#13203a';
+    var html=''
+      +'<div style="background:linear-gradient(120deg,#0f2a5e,#1B3B8B 60%,#21607f);padding:40px 48px;display:flex;align-items:center;gap:24px">'
+      +'<div style="background:#fff;border-radius:20px;padding:16px 24px;flex:0 0 auto"><img src="assets/logo_nexa.png" style="display:block;width:210px;height:auto" crossorigin="anonymous"></div>'
+      +'<div><div style="color:#9fd8e6;font-size:24px;font-weight:800;letter-spacing:3px">INFORME DE GESTIÓN</div>'
+      +'<div style="color:#fff;font-size:46px;font-weight:900;margin-top:4px">Altas · '+per+'</div>'
+      +'<div style="color:#c9d8f5;font-size:24px;margin-top:6px;font-weight:600">Instalaciones nuevas y efectividad</div></div></div>'
+      +'<div style="display:flex;gap:20px;padding:34px 48px 6px">'
+      +'<div style="flex:1;background:#eafaf7;border-radius:18px;padding:24px;text-align:center"><div style="font-size:70px;font-weight:900;color:#12a594;line-height:1">'+D.alt+'</div><div style="font-size:23px;font-weight:700;color:#44566f;margin-top:8px">Altas efectivas</div></div>'
+      +'<div style="flex:1;background:#fdecec;border-radius:18px;padding:24px;text-align:center"><div style="font-size:70px;font-weight:900;color:#d64545;line-height:1">'+D.noc+'</div><div style="font-size:23px;font-weight:700;color:#44566f;margin-top:8px">No concretadas</div></div>'
+      +'<div style="flex:1;background:#eef3ff;border-radius:18px;padding:24px;text-align:center"><div style="font-size:70px;font-weight:900;color:#1B3B8B;line-height:1">'+D.pct+'%</div><div style="font-size:23px;font-weight:700;color:#44566f;margin-top:8px">Efectividad</div></div></div>'
+      +'<div style="margin:16px 48px 0;background:#f7f9fc;border-left:6px solid #21C1C7;border-radius:12px;padding:18px 22px;font-size:23px;color:#33475f;font-weight:500">'+D.tot+' intentos de alta → <b>'+D.alt+' concretadas</b> y '+D.noc+' que no se pudieron hacer.</div>'
+      +'<div style="padding:28px 48px 4px"><div style="font-size:32px;font-weight:900;color:#0f2a5e;margin-bottom:16px">Instalaciones por cuadrilla</div>'+_altasBarsHTML(D.cuad,'#1B3B8B','#eef1f6')+'</div>'
+      +'<div style="padding:16px 48px 40px"><div style="font-size:32px;font-weight:900;color:#0f2a5e;margin-bottom:16px">Motivos de las no concretadas</div>'+(D.mot.length?_altasBarsHTML(D.mot,'#d64545','#f3eaea'):'<div style="font-size:22px;color:#6b7a90">Sin no concretadas en el período 🎉</div>')+'</div>';
+    card.innerHTML=html;
+    return card;
+  }
+  function _altasDescargarImg(){
+    var D=window._altasData; if(!D){ toast('Primero cargá el informe.'); return; }
+    var btn=document.getElementById('alt-img'); if(btn){ btn.disabled=true; btn.textContent='Generando…'; }
+    function fin(){ if(btn){ btn.disabled=false; btn.textContent='⬇️ Descargar imagen (WhatsApp)'; } }
+    ensureHtml2canvas(function(){
+      if(!window.html2canvas){ fin(); return; }
+      var card=_altasBuildCard(D); document.body.appendChild(card);
+      html2canvas(card,{scale:2,backgroundColor:'#ffffff',width:1080,windowWidth:1080,useCORS:true,imageTimeout:4000}).then(function(cv){
+        var a=document.createElement('a'); a.download='Informe_altas_'+D.desde+'.png'; a.href=cv.toDataURL('image/png'); a.click();
+        try{document.body.removeChild(card);}catch(e){} fin(); toast('Imagen descargada ✓');
+      }).catch(function(){ try{document.body.removeChild(card);}catch(e){} fin(); toast('No se pudo generar la imagen.'); });
     });
   }
 
