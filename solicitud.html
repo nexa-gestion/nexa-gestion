@@ -72,7 +72,7 @@
 (function(){
   'use strict';
   // ── CONFIG ────────────────────────────────────────────────────────────
-  var VER = 'v0.25';
+  var VER = 'v0.26';
   var SB_URL = 'https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H = { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY };
@@ -276,21 +276,7 @@
     s.onerror=function(){ _lfLoading=false; _lfCbs=[]; };
     document.head.appendChild(s);
   }
-  var _covEl=null, _covMap=null, _covNaps=null;
-  function _covFetchNaps(cb){
-    if(_covNaps){ cb(_covNaps); return; }
-    var acc=[];
-    (function page(off){
-      fetch(SB_URL+'/rest/v1/geo_naps?select=lat,lng&activo=eq.true&order=id&limit=1000&offset='+off,{headers:H})
-        .then(function(r){ return r.ok?r.json():[]; })
-        .then(function(d){
-          acc=acc.concat(d||[]);
-          if(d && d.length===1000 && off<4000){ page(off+1000); }
-          else { _covNaps=acc.filter(function(n){return n.lat&&n.lng;}).map(function(n){return [n.lat,n.lng];}); cb(_covNaps); }
-        })
-        .catch(function(){ _covNaps=[]; cb(_covNaps); });
-    })(0);
-  }
+  var _covEl=null, _covMap=null;
   function mountCobertura(){
     var slot=document.getElementById('cob-slot'); if(!slot) return;
     ensureLeaflet(function(){
@@ -307,12 +293,11 @@
         ]);
         calles.addTo(_covMap);
         L.control.layers({ '🗺️ Calles':calles, '🛰️ Satélite':sat }, null, {collapsed:true}).addTo(_covMap);
-        _covFetchNaps(function(naps){
-          if(!naps || !naps.length) return;
-          var cap=L.layerGroup().addTo(_covMap);
-          naps.forEach(function(p){ L.circle(p,{radius:COB_RADIO, stroke:false, fillColor:'#16a34a', fillOpacity:0.12}).addTo(cap); });
-          try{ _covMap.fitBounds(L.latLngBounds(naps),{padding:[15,15]}); }catch(e){}
-        });
+        fetch('cobertura.geojson?'+VER).then(function(r){ return r.ok?r.json():null; }).then(function(gj){
+          if(!gj) return;
+          var capa=L.geoJSON(gj,{style:{stroke:false, fillColor:'#16a34a', fillOpacity:0.30}}).addTo(_covMap);
+          try{ _covMap.fitBounds(capa.getBounds(),{padding:[15,15]}); }catch(e){}
+        }).catch(function(){});
       } else {
         slot.appendChild(_covEl);
         setTimeout(function(){ try{ _covMap.invalidateSize(); }catch(e){} }, 40);
