@@ -72,7 +72,7 @@
 (function(){
   'use strict';
   // ── CONFIG ────────────────────────────────────────────────────────────
-  var VER = 'v0.27';
+  var VER = 'v0.24';
   var SB_URL = 'https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H = { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY };
@@ -263,58 +263,6 @@
   }
 
   // ── formulario ────────────────────────────────────────────────────────
-  // ── Mapa de cobertura (halo de 170 m alrededor de cada NAP de la red) ──
-  // El mapa se crea UNA vez y se re-inserta en cada render (no se recrea) para no parpadear.
-  var COB_RADIO = 170;
-  var _lfLoading=false, _lfCbs=[];
-  function ensureLeaflet(cb){
-    if(window.L && window.L.map){ cb(); return; }
-    _lfCbs.push(cb); if(_lfLoading) return; _lfLoading=true;
-    var css=document.createElement('link'); css.rel='stylesheet'; css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(css);
-    var s=document.createElement('script'); s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-    s.onload=function(){ _lfLoading=false; _lfCbs.forEach(function(f){f();}); _lfCbs=[]; };
-    s.onerror=function(){ _lfLoading=false; _lfCbs=[]; };
-    document.head.appendChild(s);
-  }
-  var _covEl=null, _covMap=null;
-  function mountCobertura(){
-    var slot=document.getElementById('cob-slot'); if(!slot) return;
-    ensureLeaflet(function(){
-      if(!window.L || !window.L.map) return;
-      if(!_covEl){
-        _covEl=document.createElement('div');
-        _covEl.style.cssText='width:100%;height:280px;border-radius:10px;border:1px solid #cbd5e1';
-        slot.appendChild(_covEl);
-        _covMap=L.map(_covEl,{scrollWheelZoom:false}).setView([-27.39,-55.93],12);
-        var calles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19, attribution:'© OpenStreetMap'});
-        var sat=L.layerGroup([
-          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19}),
-          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19, opacity:0.9})
-        ]);
-        calles.addTo(_covMap);
-        L.control.layers({ '🗺️ Calles':calles, '🛰️ Satélite':sat }, null, {collapsed:true}).addTo(_covMap);
-        fetch('cobertura.geojson?'+VER).then(function(r){ return r.ok?r.json():null; }).then(function(gj){
-          if(!gj) return;
-          var capa=L.geoJSON(gj,{style:{color:'#15803d', weight:1, fillColor:'#16a34a', fillOpacity:0.35}}).addTo(_covMap);
-          try{ _covMap.fitBounds(capa.getBounds(),{padding:[15,15]}); }catch(e){}
-        }).catch(function(){});
-      } else {
-        slot.appendChild(_covEl);
-        setTimeout(function(){ try{ _covMap.invalidateSize(); }catch(e){} }, 40);
-      }
-    });
-  }
-  function esFTTHconMapa(){ return f.barrio && f.barrio!=='__otro' && !esItaembe(f.barrio); }
-  function coberturaCardHtml(){
-    return '<div style="margin-top:12px;background:#ecfeff;border:1px solid #a5f3fc;border-radius:12px;padding:12px">'
-      +'<div style="font-weight:800;color:#0e7490;font-size:15px">📍 Mirá si tu domicilio está en zona con servicio</div>'
-      +'<div class="hint" style="color:#164e63;margin-top:4px">El <b>verde</b> es hasta dónde llega hoy nuestra red de fibra. Fijate que <b>el domicilio donde vas a instalar</b> caiga dentro del verde (buscá tu calle y hacé zoom).</div>'
-      +'<div id="cob-slot" style="margin-top:10px"></div>'
-      +'<div style="font-size:12px;color:#334155;margin-top:6px"><span style="display:inline-block;width:13px;height:13px;border-radius:3px;background:#16a34a;vertical-align:-2px;margin-right:5px"></span>Zona con servicio</div>'
-      +'<label class="chk'+(f.cobConfirm?' on':'')+'" id="chk-cob" style="margin-top:10px"><input type="checkbox" id="cobConfirm"'+(f.cobConfirm?' checked':'')+'><span><span class="t">Confirmo que mi domicilio está dentro de la zona verde <span class="req">*</span></span><br><span class="s">Fijate en el mapa dónde está tu casa antes de confirmar.</span></span></label>'
-      +'</div>';
-  }
-
   function render(){
     var barrioField = BARRIOS.length ? '<select id="barrio">'+optsBarrios()+'</select>' : '<input id="barrio_txt" placeholder="Tu barrio o chacra" value="'+esc(f.barrio||'')+'">';
     var esIt = esItaembe(f.barrio), esCambio = esIt && f.tipoSolic==='cambio';
@@ -343,7 +291,6 @@
       if(esCambio){ h += '<div class="hint" style="margin-top:8px">Ya sos cliente wireless (6/12 MB) y subís a 50/100/150 MB. Es un <b>cambio tecnológico</b>: se entrega el equipo anterior.</div><div class="label">Tu N° de cliente (si lo sabés)</div><input id="numCli" inputmode="numeric" placeholder="N° de cliente" value="'+esc(f.numCli)+'">'; }
     } else if(f.barrio && f.barrio!=='__otro'){
       h += '<div class="pill" style="margin-top:8px">Zona de fibra óptica (FTTH)</div>';
-      h += coberturaCardHtml();
     }
     h += '</div>';
 
@@ -451,10 +398,9 @@
     var pp=document.getElementById('plan'); if(pp) pp.addEventListener('change', function(){ leer(); pintarPlanDetalle(); });
     var dia=document.getElementById('dia'); if(dia) dia.addEventListener('change', function(){ leer(); f.diaPref=dia.value; if(f.diaPref && f.franjaPref){ var fr=FRANJAS.filter(function(x){return x.id===f.franjaPref;})[0]; if(fr && (libreFranja(f.diaPref,fr)<=0 || _sabTarde(f.diaPref,fr.id))) f.franjaPref=''; } render(); });
     Array.prototype.forEach.call(document.querySelectorAll('.tfr'), function(el){ if(el.disabled) return; el.addEventListener('click', function(){ leer(); f.franjaPref=el.getAttribute('data-fr'); render(); }); });
-    [['tv','tv','chk-tv'],['futbol','futbol','chk-fut'],['yaCliente','yaCliente','chk-cli'],['terminos','terminos','chk-ter'],['cobConfirm','cobConfirm','chk-cob']].forEach(function(t){
+    [['tv','tv','chk-tv'],['futbol','futbol','chk-fut'],['yaCliente','yaCliente','chk-cli'],['terminos','terminos','chk-ter']].forEach(function(t){
       var el=document.getElementById(t[0]); if(el) el.addEventListener('change', function(){ leer(); if(t[0]==='yaCliente') render(); else { document.getElementById(t[2]).classList.toggle('on', el.checked); if(t[0]==='tv'||t[0]==='futbol') pintarPlanDetalle(); } });
     });
-    mountCobertura();
   }
 
   function empresaDeBarrio(nombre){
@@ -482,7 +428,6 @@
     var pt=document.getElementById('plan_texto'); if(pt) f.plan_texto = pt.value.trim();
     var dd=document.getElementById('dia'); if(dd) f.diaPref = dd.value;
     var cn=document.getElementById('cnc'); if(cn) f.cnc = cn.value;
-    var cco=document.getElementById('cobConfirm'); if(cco) f.cobConfirm = cco.checked;
   }
 
   function pedirUbicacion(){
@@ -531,7 +476,6 @@
     var _frObj=FRANJAS.filter(function(x){return x.id===f.franjaPref;})[0];
     if(_frObj && libreFranja(f.diaPref,_frObj)<=0){ err.textContent='Esa franja se completó recién. Elegí otro día u otra franja.'; render(); return; }
     if(gps.lat==null && !gps.desc){ err.textContent='📍 Falta la ubicación. Tocá «Enviar mi ubicación»: si estás en el domicilio mandás el GPS, si no, describís cómo llegar.'; return; }
-    if(esFTTHconMapa() && !f.cobConfirm){ err.textContent='Mirá el mapa y confirmá que tu domicilio está dentro de la zona verde (con servicio).'; return; }
     if(!VENDEDOR && !f.cnc){ err.textContent='Contanos cómo nos conociste (elegí una opción).'; return; }
     if(!f.terminos){ err.textContent='Tenés que aceptar los términos para continuar.'; return; }
     err.textContent='';
