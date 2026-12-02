@@ -256,7 +256,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.43';
+  var VER='v4.44';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -1423,6 +1423,17 @@
       });
     });
   }
+  function _genUUID(){ try{ if(window.crypto&&crypto.randomUUID) return crypto.randomUUID(); }catch(e){} return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(ch){ var r=Math.random()*16|0, v=ch==='x'?r:(r&0x3|0x8); return v.toString(16); }); }
+  function _copiarLinkBaja(c, btn){
+    var base=location.href.replace(/[#?].*$/,'').replace(/[^/]*$/,'');
+    function copiar(tok){ var link=base+'baja.html?t='+encodeURIComponent(tok);
+      if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(link).then(function(){ if(btn){ var o=btn.textContent; btn.textContent='✓ link copiado'; setTimeout(function(){ btn.textContent=o; },1600); } toast('Link de baja copiado ✓'); },function(){ prompt('Copiá el link de baja:',link); }); } else prompt('Copiá el link de baja:',link);
+    }
+    if(c.baja_token){ copiar(c.baja_token); return; }
+    if(btn){ btn.disabled=true; btn.textContent='Generando…'; }
+    var tok=_genUUID();
+    sbPatch('clientes?id=eq.'+c.id,{baja_token:tok}).then(function(){ c.baja_token=tok; if(btn)btn.disabled=false; copiar(tok); }).catch(function(){ if(btn){ btn.disabled=false; btn.textContent='📉 Copiar link de baja'; } toast('No se pudo generar el link.'); });
+  }
   function fichaCliente(id){
     sbGet('clientes?id=eq.'+id+'&select=*,planes(nombre)&limit=1').then(function(d){
       var c=d[0]; if(!c) return;
@@ -1476,9 +1487,10 @@
           +'<button class="btn btn-ok" id="f-conx-save" style="margin-top:8px">💾 Guardar conexión y plan</button></div>'
         +ispBlock
         +'<div id="f-hist" style="margin-top:14px"></div>'
-        +'<div style="display:flex;gap:8px;margin-top:16px"><button class="btn btn-pri" id="f-ot">+ Generar OT</button><button class="btn btn-2" id="f-close">Cerrar</button></div>', 'wide');
+        +'<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn btn-pri" id="f-ot">+ Generar OT</button><button class="btn btn-2" id="f-bajalink" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412" title="Genera el link para que el cliente complete su baja">📉 Copiar link de baja</button><button class="btn btn-2" id="f-close">Cerrar</button></div>', 'wide');
       document.getElementById('f-close').addEventListener('click',cerrarModal);
       document.getElementById('f-ot').addEventListener('click',function(){ cerrarModal(); nuevaOT(c); });
+      var _fbl=document.getElementById('f-bajalink'); if(_fbl) _fbl.addEventListener('click',function(){ _copiarLinkBaja(c, _fbl); });
       // cortes (veces que entró a la cola de corte por mora) + compromisos de pago pedidos → chips en 💳 Cuenta
       sbGet('desconexiones?cliente_id=eq.'+c.id+'&origen=in.(bloqueado_30d,baja_isp)&select=compromiso_count&limit=200').then(function(dx){
         dx=Array.isArray(dx)?dx:[]; var cortes=dx.length, comp=dx.reduce(function(a,d){return a+(Number(d.compromiso_count)||0);},0);
@@ -5641,7 +5653,7 @@
       var h='<h1>🔗 Links para compartir</h1><p class="sub">Copiá cualquier link y mandalo por WhatsApp. Todos en un solo lugar.</p>';
       h+='<h3 style="margin:14px 0 6px">Generales</h3>';
       h+=row('🆕','Solicitud de alta (general)','Para quien no viene por un vendedor. El cliente elige plan, día y «cómo nos conoció».',altaLink,false);
-      h+=row('📉','Solicitud de baja','Se activa cuando esté publicada la baja pública (es por cliente, se genera desde su ficha).','',true);
+      h+=row('📉','Solicitud de baja','Es por cliente (seguridad): generá el link desde la ficha del cliente → botón «📉 Copiar link de baja». El cliente elige motivo y cuándo retirar el equipo; cae en Bajas y Retención.','',true);
       h+='<h3 style="margin:20px 0 6px">Por vendedor <span class="muted" style="font-weight:400">('+conTok.length+')</span></h3>';
       if(!conTok.length){ h+='<div class="card center muted">Ningún vendedor con link generado todavía. Generalos en 🧑‍💼 Vendedores.</div>'; }
       else conTok.forEach(function(v){ h+=row('🧑‍💼','Vendedor: '+v.nombre,'El cliente que entra por este link queda atribuido a '+v.nombre+'.',base+'solicitud.html?v='+encodeURIComponent(v.token),false); });
@@ -8811,9 +8823,12 @@ var _OC_BARRIOS=[{"id":1921,"nombre":"Las Tacuaritas","rings":[[[-27.400461,-55.
     });
   }
   function _bjCard(o){ var c=o.clientes||{}, nom=((c.nombre||'')+' '+(c.apellido||'')).trim();
+    var esCli=(o.origen==='cliente');
+    var retiro=o.retiro_dia?('<div class="dir" style="color:#9a3412"><b>🗓️ Retiro pedido por el cliente:</b> '+esc(fmtFecha(o.retiro_dia))+(o.retiro_franja?(' · '+esc(o.retiro_franja)):'')+(o.contacto_telefono?(' · 📞 '+esc(o.contacto_telefono)):'')+'</div>'):'';
     return '<div class="ot bj-row" data-id="'+o.id+'" style="border-left:5px solid '+_bjEstCol(o.estado)+'">'
-      +'<div class="h"><div><span class="num">N° '+esc(c.numero_cliente||'')+'</span> '+esc(nom)+(o.recuperable?' <span class="badge-tt" style="background:#dcfce7;color:#166534">recuperable</span>':'')+'</div><div style="font-size:12px;color:'+_bjEstCol(o.estado)+';font-weight:700">'+_bjEstTxt(o.estado)+'</div></div>'
+      +'<div class="h"><div><span class="num">N° '+esc(c.numero_cliente||'')+'</span> '+esc(nom)+(o.recuperable?' <span class="badge-tt" style="background:#dcfce7;color:#166534">recuperable</span>':'')+(esCli?' <span class="badge-tt" style="background:#ffedd5;color:#9a3412">🙋 la pidió el cliente</span>':'')+'</div><div style="font-size:12px;color:'+_bjEstCol(o.estado)+';font-weight:700">'+_bjEstTxt(o.estado)+'</div></div>'
       +'<div class="dir">📉 '+esc(o.motivo_nombre||'(sin motivo)')+(c.barrio?(' · '+esc(c.barrio)):'')+' · '+esc(fmtFecha(o.created_at))+'</div>'
+      +retiro
       +(o.descripcion?('<div class="dir" style="color:#475569;font-style:italic">“'+esc(o.descripcion)+'”</div>'):'')
       +'<div class="acc"><button class="btn btn-2 btn-sm bj-gest" data-id="'+o.id+'">🔧 Gestionar</button></div></div>';
   }

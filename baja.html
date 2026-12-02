@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Solicitud de baja — Nexa</title>
+<!-- =====================================================================
+     NEXA — Solicitud de baja (página pública para el cliente)
+     Se abre con ?t=<baja_token> (uno por cliente, generado desde la ficha).
+     El cliente elige motivo, deja una descripción e indica cuándo pueden
+     pasar a retirar el equipo. Crea solicitudes_baja (estado 'pendiente',
+     origen 'cliente') → cae en "Bajas y Retención". NUNCA confirma la baja:
+     siempre la revisa un humano. Escribe por REST con el anon key.
+====================================================================== -->
+<style>
+  :root{ --pri:#2563eb; --pri-d:#1d4ed8; --gris:#64748b; --bg:#f1f5f9; --card:#fff; --bord:#e2e8f0; --rojo:#dc2626; --ok:#16a34a; }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body{ margin:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; background:var(--bg); color:#0f172a; }
+  .wrap{ max-width:480px; margin:0 auto; padding:18px 16px 40px; }
+  .top{ text-align:center; padding:22px 0 10px; }
+  .top .marca{ font-weight:800; font-size:24px; letter-spacing:1px; color:var(--pri-d); }
+  .top .sub{ color:var(--gris); font-size:13px; margin-top:2px; }
+  .card{ background:var(--card); border:1px solid var(--bord); border-radius:16px; padding:18px; margin-top:14px; box-shadow:0 1px 3px rgba(0,0,0,.05); }
+  .saludo{ font-size:18px; font-weight:700; }
+  .desc{ color:#334155; font-size:15px; line-height:1.5; margin-top:8px; }
+  .label{ font-size:13px; font-weight:700; color:var(--gris); text-transform:uppercase; letter-spacing:.5px; margin:14px 0 6px; }
+  .label .req{ color:var(--rojo); }
+  input, select, textarea{ width:100%; border:2px solid var(--bord); border-radius:12px; padding:13px; font-size:16px; font-family:inherit; background:#fff; }
+  input:focus, select:focus, textarea:focus{ outline:none; border-color:var(--pri); }
+  textarea{ min-height:72px; resize:vertical; }
+  .row{ display:flex; gap:8px; }
+  .row > div{ flex:1; }
+  .btn{ width:100%; border:none; border-radius:14px; padding:16px; font-size:17px; font-weight:700; cursor:pointer; margin-top:18px; transition:.15s; }
+  .btn-ok{ background:var(--pri); color:#fff; }
+  .btn-ok:disabled{ background:#cbd5e1; cursor:not-allowed; }
+  .btn-ok:not(:disabled):active{ background:var(--pri-d); }
+  .pill{ display:inline-block; background:#eff6ff; color:var(--pri-d); border-radius:999px; padding:3px 10px; font-size:12px; font-weight:700; margin-top:8px; }
+  .estado{ text-align:center; padding:30px 16px; }
+  .estado .ico{ font-size:54px; }
+  .estado .ttl{ font-size:20px; font-weight:800; margin-top:10px; }
+  .estado .txt{ color:var(--gris); font-size:15px; margin-top:8px; line-height:1.5; }
+  .foot{ text-align:center; color:#94a3b8; font-size:12px; margin-top:24px; }
+  .err{ color:var(--rojo); font-size:13px; margin-top:6px; min-height:16px; }
+  .spin{ display:inline-block; width:34px; height:34px; border:4px solid #e2e8f0; border-top-color:var(--pri); border-radius:50%; animation:sp 1s linear infinite; }
+  @keyframes sp{ to{ transform:rotate(360deg); } }
+  .aviso{ background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:12px 14px; font-size:13.5px; color:#92400e; line-height:1.5; margin-top:8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="marca">NEXA</div>
+    <div class="sub">Solicitud de baja del servicio</div>
+  </div>
+  <div id="app"><div class="card estado"><div class="spin"></div></div></div>
+  <div class="foot">Nexa SAS · Tus datos se usan solo para gestionar la baja. · <span id="ver"></span></div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var VER = 'v0.1';
+  var SB_URL = 'https://xlfntplfhdjoqrofhcwe.supabase.co';
+  var SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
+  var H = { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY };
+  var app = document.getElementById('app');
+  var CLI = null, MOTIVOS = [];
+  var FRANJAS = [ {id:'mañana', lbl:'Mañana (8 a 12 hs)'}, {id:'tarde', lbl:'Tarde (12 a 18 hs)'} ];
+  document.getElementById('ver').textContent = VER;
+
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function _hoyISO(){ var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+  function tokenURL(){ try{ return new URLSearchParams(location.search).get('t')||''; }catch(e){ return ''; } }
+  function get(path){ return fetch(SB_URL+'/rest/v1/'+path,{headers:H}).then(function(r){ return r.ok?r.json():[]; }).catch(function(){ return []; }); }
+
+  function estado(ico,ttl,txt){ app.innerHTML='<div class="card estado"><div class="ico">'+ico+'</div><div class="ttl">'+esc(ttl)+'</div><div class="txt">'+txt+'</div></div>'; }
+
+  function init(){
+    var tok = tokenURL();
+    if(!tok){ estado('🔒','Link inválido','Este link no es válido. Pedile a Nexa el link correcto para dar de baja tu servicio.'); return; }
+    get('clientes?baja_token=eq.'+encodeURIComponent(tok)+'&select=id,numero_cliente,nombre,apellido,barrio,domicilio_full,telefono,estado&limit=1').then(function(d){
+      CLI = (Array.isArray(d)&&d[0])||null;
+      if(!CLI){ estado('🔒','Link inválido o vencido','No pudimos identificar tu cuenta con este link. Escribinos por WhatsApp y te ayudamos.'); return; }
+      var est=(CLI.estado||'').toLowerCase();
+      if(est==='baja'||est==='eliminado'){ estado('ℹ️','Ya figurás dado de baja','Según nuestros registros tu servicio ya está dado de baja. Si creés que es un error, escribinos por WhatsApp.'); return; }
+      // ¿ya tiene una baja en curso?
+      get('solicitudes_baja?cliente_id=eq.'+CLI.id+'&estado=eq.pendiente&select=id&limit=1').then(function(b){
+        if(Array.isArray(b)&&b.length){ estado('✅','Ya recibimos tu solicitud','Tu solicitud de baja ya está en proceso. Nos vamos a comunicar para coordinar el retiro del equipo. Gracias.'); return; }
+        get('motivos_baja?activo=eq.true&select=id,nombre&order=orden.asc,nombre.asc').then(function(m){ MOTIVOS=Array.isArray(m)?m:[]; render(); });
+      });
+    });
+  }
+
+  function render(){
+    var nom=((CLI.nombre||'')+' '+(CLI.apellido||'')).trim();
+    var h='';
+    h+='<div class="card"><div class="saludo">Hola '+esc(nom||'cliente')+' 👋</div>'
+      +'<div class="desc">Vas a solicitar la <b>baja de tu servicio de internet</b>. Completá los datos y nos comunicamos para coordinar el retiro del equipo.</div>'
+      +'<div class="pill">N° de cliente: '+esc(CLI.numero_cliente||'—')+'</div>'
+      +(CLI.domicilio_full?(' <div class="pill">'+esc(CLI.domicilio_full)+'</div>'):'')
+      +'</div>';
+
+    h+='<div class="card">';
+    h+='<div class="label">¿Por qué querés dar de baja? <span class="req">*</span></div>';
+    h+='<select id="motivo"><option value="">— Elegí un motivo —</option>'+MOTIVOS.map(function(m){ return '<option value="'+m.id+'">'+esc(m.nombre)+'</option>'; }).join('')+'</select>';
+    h+='<div class="label">Contanos un poco más (opcional)</div>';
+    h+='<textarea id="desc" placeholder="Si querés, dejanos un comentario…"></textarea>';
+    h+='</div>';
+
+    h+='<div class="card">';
+    h+='<div class="label">¿Cuándo podemos pasar a retirar el equipo? <span class="req">*</span></div>';
+    h+='<div class="row"><div><input type="date" id="dia" min="'+_hoyISO()+'"></div>'
+      +'<div><select id="franja"><option value="">Franja…</option>'+FRANJAS.map(function(x){ return '<option value="'+x.id+'">'+esc(x.lbl)+'</option>'; }).join('')+'</select></div></div>';
+    h+='<div class="label">Teléfono de contacto <span class="req">*</span></div>';
+    h+='<input id="tel" inputmode="tel" value="'+esc(CLI.telefono||'')+'" placeholder="Tu teléfono">';
+    h+='<div class="aviso">⚠️ Al enviar, tu pedido entra en gestión. El servicio se da de baja <b>una vez que coordinemos y retiremos el equipo</b>. Si tenés saldo pendiente, te lo vamos a informar.</div>';
+    h+='<div class="err" id="err"></div>';
+    h+='<button class="btn btn-ok" id="enviar">Enviar solicitud de baja</button>';
+    h+='</div>';
+
+    app.innerHTML=h;
+    document.getElementById('enviar').addEventListener('click', enviar);
+  }
+
+  function enviar(){
+    var err=document.getElementById('err'); err.textContent='';
+    var motId=document.getElementById('motivo').value;
+    var desc=document.getElementById('desc').value.trim();
+    var dia=document.getElementById('dia').value;
+    var franja=document.getElementById('franja').value;
+    var tel=document.getElementById('tel').value.trim();
+    if(!motId){ err.textContent='Elegí un motivo.'; return; }
+    if(!dia){ err.textContent='Decinos qué día podemos pasar a retirar el equipo.'; return; }
+    if(!franja){ err.textContent='Elegí una franja (mañana o tarde).'; return; }
+    if(!tel){ err.textContent='Dejanos un teléfono de contacto.'; return; }
+    var mot=MOTIVOS.filter(function(m){ return String(m.id)===String(motId); })[0]||{};
+    var btn=document.getElementById('enviar'); btn.disabled=true; btn.textContent='Enviando…';
+    var body={
+      cliente_id: CLI.id,
+      motivo_id: Number(motId),
+      motivo_nombre: mot.nombre||'',
+      descripcion: desc||null,
+      recuperable: true,
+      estado: 'pendiente',
+      origen: 'cliente',
+      retiro_dia: dia||null,
+      retiro_franja: franja||null,
+      contacto_telefono: tel||null
+    };
+    fetch(SB_URL+'/rest/v1/solicitudes_baja',{ method:'POST', headers:Object.assign({'Content-Type':'application/json','Prefer':'return=minimal'},H), body:JSON.stringify(body) })
+      .then(function(r){
+        if(!r.ok){ throw new Error('status '+r.status); }
+        estado('✅','¡Listo! Recibimos tu solicitud','Nos vamos a comunicar para coordinar el retiro del equipo el día que elegiste. Gracias por avisarnos.');
+      })
+      .catch(function(){ btn.disabled=false; btn.textContent='Enviar solicitud de baja'; err.textContent='No se pudo enviar. Revisá tu conexión e intentá de nuevo, o escribinos por WhatsApp.'; });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
