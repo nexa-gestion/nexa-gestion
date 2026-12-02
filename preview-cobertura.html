@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview cobertura — Nexa</title>
+<style>/* leaflet 1.9.4 inlined */
+/* required styles */
+
+.leaflet-pane,
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-tile-container,
+.leaflet-pane > svg,
+.leaflet-pane > canvas,
+.leaflet-zoom-box,
+.leaflet-image-layer,
+.leaflet-layer {
+	position: absolute;
+	left: 0;
+	top: 0;
+	}
+.leaflet-container {
+	overflow: hidden;
+	}
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	-webkit-user-select: none;
+	   -moz-user-select: none;
+	        user-select: none;
+	  -webkit-user-drag: none;
+	}
+/* Prevents IE11 from highlighting tiles in blue */
+.leaflet-tile::selection {
+	background: transparent;
+}
+/* Safari renders non-retina tile on retina better with this, but Chrome is worse */
+.leaflet-safari .leaflet-tile {
+	image-rendering: -webkit-optimize-contrast;
+	}
+/* hack that prevents hw layers "stretching" when loading new tiles */
+.leaflet-safari .leaflet-tile-container {
+	width: 1600px;
+	height: 1600px;
+	-webkit-transform-origin: 0 0;
+	}
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	display: block;
+	}
+/* .leaflet-container svg: reset svg max-width decleration shipped in Joomla! (joomla.org) 3.x */
+/* .leaflet-container img: map is broken in FF if you have max-width: 100% on tiles */
+.leaflet-container .leaflet-overlay-pane svg {
+	max-width: none !important;
+	max-height: none !important;
+	}
+.leaflet-container .leaflet-marker-pane img,
+.leaflet-container .leaflet-shadow-pane img,
+.leaflet-container .leaflet-tile-pane img,
+.leaflet-container img.leaflet-image-layer,
+.leaflet-container .leaflet-tile {
+	max-width: none !important;
+	max-height: none !important;
+	width: auto;
+	padding: 0;
+	}
+
+.leaflet-container img.leaflet-tile {
+	/* See: https://bugs.chromium.org/p/chromium/issues/detail?id=600120 */
+	mix-blend-mode: plus-lighter;
+}
+
+.leaflet-container.leaflet-touch-zoom {
+	-ms-touch-action: pan-x pan-y;
+	touch-action: pan-x pan-y;
+	}
+.leaflet-container.leaflet-touch-drag {
+	-ms-touch-action: pinch-zoom;
+	/* Fallback for FF which doesn't support pinch-zoom */
+	touch-action: none;
+	touch-action: pinch-zoom;
+}
+.leaflet-container.leaflet-touch-drag.leaflet-touch-zoom {
+	-ms-touch-action: none;
+	touch-action: none;
+}
+.leaflet-container {
+	-webkit-tap-highlight-color: transparent;
+}
+.leaflet-container a {
+	-webkit-tap-highlight-color: rgba(51, 181, 229, 0.4);
+}
+.leaflet-tile {
+	filter: inherit;
+	visibility: hidden;
+	}
+.leaflet-tile-loaded {
+	visibility: inherit;
+	}
+.leaflet-zoom-box {
+	width: 0;
+	height: 0;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	z-index: 800;
+	}
+/* workaround for https://bugzilla.mozilla.org/show_bug.cgi?id=888319 */
+.leaflet-overlay-pane svg {
+	-moz-user-select: none;
+	}
+
+.leaflet-pane         { z-index: 400; }
+
+.leaflet-tile-pane    { z-index: 200; }
+.leaflet-overlay-pane { z-index: 400; }
+.leaflet-shadow-pane  { z-index: 500; }
+.leaflet-marker-pane  { z-index: 600; }
+.leaflet-tooltip-pane   { z-index: 650; }
+.leaflet-popup-pane   { z-index: 700; }
+
+.leaflet-map-pane canvas { z-index: 100; }
+.leaflet-map-pane svg    { z-index: 200; }
+
+.leaflet-vml-shape {
+	width: 1px;
+	height: 1px;
+	}
+.lvml {
+	behavior: url(#default#VML);
+	display: inline-block;
+	position: absolute;
+	}
+
+
+/* control positioning */
+
+.leaflet-control {
+	position: relative;
+	z-index: 800;
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+.leaflet-top,
+.leaflet-bottom {
+	position: absolute;
+	z-index: 1000;
+	pointer-events: none;
+	}
+.leaflet-top {
+	top: 0;
+	}
+.leaflet-right {
+	right: 0;
+	}
+.leaflet-bottom {
+	bottom: 0;
+	}
+.leaflet-left {
+	left: 0;
+	}
+.leaflet-control {
+	float: left;
+	clear: both;
+	}
+.leaflet-right .leaflet-control {
+	float: right;
+	}
+.leaflet-top .leaflet-control {
+	margin-top: 10px;
+	}
+.leaflet-bottom .leaflet-control {
+	margin-bottom: 10px;
+	}
+.leaflet-left .leaflet-control {
+	margin-left: 10px;
+	}
+.leaflet-right .leaflet-control {
+	margin-right: 10px;
+	}
+
+
+/* zoom and fade animations */
+
+.leaflet-fade-anim .leaflet-popup {
+	opacity: 0;
+	-webkit-transition: opacity 0.2s linear;
+	   -moz-transition: opacity 0.2s linear;
+	        transition: opacity 0.2s linear;
+	}
+.leaflet-fade-anim .leaflet-map-pane .leaflet-popup {
+	opacity: 1;
+	}
+.leaflet-zoom-animated {
+	-webkit-transform-origin: 0 0;
+	    -ms-transform-origin: 0 0;
+	        transform-origin: 0 0;
+	}
+svg.leaflet-zoom-animated {
+	will-change: transform;
+}
+
+.leaflet-zoom-anim .leaflet-zoom-animated {
+	-webkit-transition: -webkit-transform 0.25s cubic-bezier(0,0,0.25,1);
+	   -moz-transition:    -moz-transform 0.25s cubic-bezier(0,0,0.25,1);
+	        transition:         transform 0.25s cubic-bezier(0,0,0.25,1);
+	}
+.leaflet-zoom-anim .leaflet-tile,
+.leaflet-pan-anim .leaflet-tile {
+	-webkit-transition: none;
+	   -moz-transition: none;
+	        transition: none;
+	}
+
+.leaflet-zoom-anim .leaflet-zoom-hide {
+	visibility: hidden;
+	}
+
+
+/* cursors */
+
+.leaflet-interactive {
+	cursor: pointer;
+	}
+.leaflet-grab {
+	cursor: -webkit-grab;
+	cursor:    -moz-grab;
+	cursor:         grab;
+	}
+.leaflet-crosshair,
+.leaflet-crosshair .leaflet-interactive {
+	cursor: crosshair;
+	}
+.leaflet-popup-pane,
+.leaflet-control {
+	cursor: auto;
+	}
+.leaflet-dragging .leaflet-grab,
+.leaflet-dragging .leaflet-grab .leaflet-interactive,
+.leaflet-dragging .leaflet-marker-draggable {
+	cursor: move;
+	cursor: -webkit-grabbing;
+	cursor:    -moz-grabbing;
+	cursor:         grabbing;
+	}
+
+/* marker & overlays interactivity */
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-image-layer,
+.leaflet-pane > svg path,
+.leaflet-tile-container {
+	pointer-events: none;
+	}
+
+.leaflet-marker-icon.leaflet-interactive,
+.leaflet-image-layer.leaflet-interactive,
+.leaflet-pane > svg path.leaflet-interactive,
+svg.leaflet-image-layer.leaflet-interactive path {
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+
+/* visual tweaks */
+
+.leaflet-container {
+	background: #ddd;
+	outline-offset: 1px;
+	}
+.leaflet-container a {
+	color: #0078A8;
+	}
+.leaflet-zoom-box {
+	border: 2px dotted #38f;
+	background: rgba(255,255,255,0.5);
+	}
+
+
+/* general typography */
+.leaflet-container {
+	font-family: "Helvetica Neue", Arial, Helvetica, sans-serif;
+	font-size: 12px;
+	font-size: 0.75rem;
+	line-height: 1.5;
+	}
+
+
+/* general toolbar styles */
+
+.leaflet-bar {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.65);
+	border-radius: 4px;
+	}
+.leaflet-bar a {
+	background-color: #fff;
+	border-bottom: 1px solid #ccc;
+	width: 26px;
+	height: 26px;
+	line-height: 26px;
+	display: block;
+	text-align: center;
+	text-decoration: none;
+	color: black;
+	}
+.leaflet-bar a,
+.leaflet-control-layers-toggle {
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+	display: block;
+	}
+.leaflet-bar a:hover,
+.leaflet-bar a:focus {
+	background-color: #f4f4f4;
+	}
+.leaflet-bar a:first-child {
+	border-top-left-radius: 4px;
+	border-top-right-radius: 4px;
+	}
+.leaflet-bar a:last-child {
+	border-bottom-left-radius: 4px;
+	border-bottom-right-radius: 4px;
+	border-bottom: none;
+	}
+.leaflet-bar a.leaflet-disabled {
+	cursor: default;
+	background-color: #f4f4f4;
+	color: #bbb;
+	}
+
+.leaflet-touch .leaflet-bar a {
+	width: 30px;
+	height: 30px;
+	line-height: 30px;
+	}
+.leaflet-touch .leaflet-bar a:first-child {
+	border-top-left-radius: 2px;
+	border-top-right-radius: 2px;
+	}
+.leaflet-touch .leaflet-bar a:last-child {
+	border-bottom-left-radius: 2px;
+	border-bottom-right-radius: 2px;
+	}
+
+/* zoom control */
+
+.leaflet-control-zoom-in,
+.leaflet-control-zoom-out {
+	font: bold 18px 'Lucida Console', Monaco, monospace;
+	text-indent: 1px;
+	}
+
+.leaflet-touch .leaflet-control-zoom-in, .leaflet-touch .leaflet-control-zoom-out  {
+	font-size: 22px;
+	}
+
+
+/* layers control */
+
+.leaflet-control-layers {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+	background: #fff;
+	border-radius: 5px;
+	}
+.leaflet-control-layers-toggle {
+	background-image: url(images/layers.png);
+	width: 36px;
+	height: 36px;
+	}
+.leaflet-retina .leaflet-control-layers-toggle {
+	background-image: url(images/layers-2x.png);
+	background-size: 26px 26px;
+	}
+.leaflet-touch .leaflet-control-layers-toggle {
+	width: 44px;
+	height: 44px;
+	}
+.leaflet-control-layers .leaflet-control-layers-list,
+.leaflet-control-layers-expanded .leaflet-control-layers-toggle {
+	display: none;
+	}
+.leaflet-control-layers-expanded .leaflet-control-layers-list {
+	display: block;
+	position: relative;
+	}
+.leaflet-control-layers-expanded {
+	padding: 6px 10px 6px 6px;
+	color: #333;
+	background: #fff;
+	}
+.leaflet-control-layers-scrollbar {
+	overflow-y: scroll;
+	overflow-x: hidden;
+	padding-right: 5px;
+	}
+.leaflet-control-layers-selector {
+	margin-top: 2px;
+	position: relative;
+	top: 1px;
+	}
+.leaflet-control-layers label {
+	display: block;
+	font-size: 13px;
+	font-size: 1.08333em;
+	}
+.leaflet-control-layers-separator {
+	height: 0;
+	border-top: 1px solid #ddd;
+	margin: 5px -10px 5px -6px;
+	}
+
+/* Default icon URLs */
+.leaflet-default-icon-path { /* used only in path-guessing heuristic, see L.Icon.Default */
+	background-image: url(images/marker-icon.png);
+	}
+
+
+/* attribution and scale controls */
+
+.leaflet-container .leaflet-control-attribution {
+	background: #fff;
+	background: rgba(255, 255, 255, 0.8);
+	margin: 0;
+	}
+.leaflet-control-attribution,
+.leaflet-control-scale-line {
+	padding: 0 5px;
+	color: #333;
+	line-height: 1.4;
+	}
+.leaflet-control-attribution a {
+	text-decoration: none;
+	}
+.leaflet-control-attribution a:hover,
+.leaflet-control-attribution a:focus {
+	text-decoration: underline;
+	}
+.leaflet-attribution-flag {
+	display: inline !important;
+	vertical-align: baseline !important;
+	width: 1em;
+	height: 0.6669em;
+	}
+.leaflet-left .leaflet-control-scale {
+	margin-left: 5px;
+	}
+.leaflet-bottom .leaflet-control-scale {
+	margin-bottom: 5px;
+	}
+.leaflet-control-scale-line {
+	border: 2px solid #777;
+	border-top: none;
+	line-height: 1.1;
+	padding: 2px 5px 1px;
+	white-space: nowrap;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	background: rgba(255, 255, 255, 0.8);
+	text-shadow: 1px 1px #fff;
+	}
+.leaflet-control-scale-line:not(:first-child) {
+	border-top: 2px solid #777;
+	border-bottom: none;
+	margin-top: -2px;
+	}
+.leaflet-control-scale-line:not(:first-child):not(:last-child) {
+	border-bottom: 2px solid #777;
+	}
+
+.leaflet-touch .leaflet-control-attribution,
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	box-shadow: none;
+	}
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	border: 2px solid rgba(0,0,0,0.2);
+	background-clip: padding-box;
+	}
+
+
+/* popup */
+
+.leaflet-popup {
+	position: absolute;
+	text-align: center;
+	margin-bottom: 20px;
+	}
+.leaflet-popup-content-wrapper {
+	padding: 1px;
+	text-align: left;
+	border-radius: 12px;
+	}
+.leaflet-popup-content {
+	margin: 13px 24px 13px 20px;
+	line-height: 1.3;
+	font-size: 13px;
+	font-size: 1.08333em;
+	min-height: 1px;
+	}
+.leaflet-popup-content p {
+	margin: 17px 0;
+	margin: 1.3em 0;
+	}
+.leaflet-popup-tip-container {
+	width: 40px;
+	height: 20px;
+	position: absolute;
+	left: 50%;
+	margin-top: -1px;
+	margin-left: -20px;
+	overflow: hidden;
+	pointer-events: none;
+	}
+.leaflet-popup-tip {
+	width: 17px;
+	height: 17px;
+	padding: 1px;
+
+	margin: -10px auto 0;
+	pointer-events: auto;
+
+	-webkit-transform: rotate(45deg);
+	   -moz-transform: rotate(45deg);
+	    -ms-transform: rotate(45deg);
+	        transform: rotate(45deg);
+	}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+	background: white;
+	color: #333;
+	box-shadow: 0 3px 14px rgba(0,0,0,0.4);
+	}
+.leaflet-container a.leaflet-popup-close-button {
+	position: absolute;
+	top: 0;
+	right: 0;
+	border: none;
+	text-align: center;
+	width: 24px;
+	height: 24px;
+	font: 16px/24px Tahoma, Verdana, sans-serif;
+	color: #757575;
+	text-decoration: none;
+	background: transparent;
+	}
+.leaflet-container a.leaflet-popup-close-button:hover,
+.leaflet-container a.leaflet-popup-close-button:focus {
+	color: #585858;
+	}
+.leaflet-popup-scrolled {
+	overflow: auto;
+	}
+
+.leaflet-oldie .leaflet-popup-content-wrapper {
+	-ms-zoom: 1;
+	}
+.leaflet-oldie .leaflet-popup-tip {
+	width: 24px;
+	margin: 0 auto;
+
+	-ms-filter: "progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678)";
+	filter: progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678);
+	}
+
+.leaflet-oldie .leaflet-control-zoom,
+.leaflet-oldie .leaflet-control-layers,
+.leaflet-oldie .leaflet-popup-content-wrapper,
+.leaflet-oldie .leaflet-popup-tip {
+	border: 1px solid #999;
+	}
+
+
+/* div icon */
+
+.leaflet-div-icon {
+	background: #fff;
+	border: 1px solid #666;
+	}
+
+
+/* Tooltip */
+/* Base styles for the element that has a tooltip */
+.leaflet-tooltip {
+	position: absolute;
+	padding: 6px;
+	background-color: #fff;
+	border: 1px solid #fff;
+	border-radius: 3px;
+	color: #222;
+	white-space: nowrap;
+	-webkit-user-select: none;
+	-moz-user-select: none;
+	-ms-user-select: none;
+	user-select: none;
+	pointer-events: none;
+	box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+	}
+.leaflet-tooltip.leaflet-interactive {
+	cursor: pointer;
+	pointer-events: auto;
+	}
+.leaflet-tooltip-top:before,
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	position: absolute;
+	pointer-events: none;
+	border: 6px solid transparent;
+	background: transparent;
+	content: "";
+	}
+
+/* Directions */
+
+.leaflet-tooltip-bottom {
+	margin-top: 6px;
+}
+.leaflet-tooltip-top {
+	margin-top: -6px;
+}
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-top:before {
+	left: 50%;
+	margin-left: -6px;
+	}
+.leaflet-tooltip-top:before {
+	bottom: 0;
+	margin-bottom: -12px;
+	border-top-color: #fff;
+	}
+.leaflet-tooltip-bottom:before {
+	top: 0;
+	margin-top: -12px;
+	margin-left: -6px;
+	border-bottom-color: #fff;
+	}
+.leaflet-tooltip-left {
+	margin-left: -6px;
+}
+.leaflet-tooltip-right {
+	margin-left: 6px;
+}
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	top: 50%;
+	margin-top: -6px;
+	}
+.leaflet-tooltip-left:before {
+	right: 0;
+	margin-right: -12px;
+	border-left-color: #fff;
+	}
+.leaflet-tooltip-right:before {
+	left: 0;
+	margin-left: -12px;
+	border-right-color: #fff;
+	}
+
+/* Printing */
+
+@media print {
+	/* Prevent printers from removing background-images of controls. */
+	.leaflet-control {
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+		}
+	}
+
+</style>
+<style>
+  body{ margin:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif; background:#eef2f7; color:#0f172a; }
+  .wrap{ max-width:480px; margin:0 auto; padding:16px; }
+  .note{ background:#fffbeb; border:1px solid #fde68a; color:#92400e; border-radius:12px; padding:10px 12px; font-size:13px; line-height:1.5; margin-bottom:14px; }
+  .card{ background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:14px; margin-bottom:14px; box-shadow:0 1px 3px rgba(0,0,0,.05); }
+  .label{ font-size:13px; font-weight:800; color:#334155; text-transform:uppercase; letter-spacing:.4px; margin-bottom:6px; }
+  select{ width:100%; border:2px solid #e2e8f0; border-radius:10px; padding:11px; font-size:16px; background:#fff; }
+  .cob{ background:#ecfeff; border:1px solid #a5f3fc; border-radius:12px; padding:12px; margin-top:12px; }
+  .cob h3{ margin:0 0 4px; font-size:15px; color:#0e7490; }
+  .cob p{ margin:0 0 10px; font-size:13px; color:#164e63; line-height:1.45; }
+  #map{ width:100%; height:300px; border-radius:10px; border:1px solid #cbd5e1; }
+  .leg{ display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:#334155; margin-top:8px; }
+  .leg i{ display:inline-block; width:14px; height:14px; border-radius:3px; margin-right:5px; vertical-align:-2px; }
+  .chk{ display:flex; gap:9px; align-items:flex-start; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:11px; margin-top:12px; font-size:14px; cursor:pointer; }
+  .chk input{ width:18px; height:18px; margin-top:1px; }
+  .btn{ width:100%; border:none; border-radius:12px; padding:14px; font-size:16px; font-weight:800; background:#2563eb; color:#fff; margin-top:12px; }
+  .foot{ font-size:12px; color:#64748b; text-align:center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="note"><b>PREVIEW</b> · Así se vería el mapa de cobertura dentro del formulario de alta. Los datos son los <b>polígonos reales</b> de Nexa (zonas verdes = con servicio). Probá moverlo y hacer zoom.</div>
+
+  <div class="card">
+    <div class="label">Tu barrio o chacra *</div>
+    <select id="barrio"><option>Elegí tu barrio o chacra…</option></select>
+
+    <div class="cob">
+      <h3>📍 Mirá si tu casa está en la zona con servicio</h3>
+      <p>Llegamos <b>solo a las zonas marcadas en verde</b>. Fijate en el mapa si <b>el domicilio donde vas a instalar</b> cae dentro del verde antes de enviar la solicitud.</p>
+      <div id="map"></div>
+      <div class="leg">
+        <span><i style="background:#16a34a"></i>Con servicio (fibra)</span>
+        <span><i style="background:#0891b2"></i>Zona wireless</span>
+      </div>
+      <label class="chk"><input type="checkbox"><span>Confirmo que el domicilio a instalar está dentro de la zona verde del mapa.</span></label>
+    </div>
+  </div>
+
+  <button class="btn">Continuar (ejemplo)</button>
+  <p class="foot">Preview para revisión · no envía nada</p>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+var POLIGONOS = [{"nombre": "Cobertura Wireless", "coords": [[-27.41009202122191, -55.97881148045587], [-27.40690294341938, -55.97805701803883], [-27.40673216076743, -55.97906870048957], [-27.40411315935339, -55.97851639737225], [-27.40393624332116, -55.97947455219998], [-27.400671294908, -55.97891218678033], [-27.39949152953112, -55.98123228159999], [-27.39755763134061, -55.98999889980594], [-27.4000767251199, -55.99410578534023], [-27.40320951791497, -55.99603245098006], [-27.40627836525605, -55.99624944315212], [-27.40852273710309, -55.99600986324987], [-27.41097690323048, -55.99715467354535], [-27.41238399861635, -55.99750699992325], [-27.41394218374312, -55.99761296885839], [-27.41606379682777, -55.99753903414514], [-27.41939574551714, -55.99761178453018], [-27.42023978379673, -55.99320397794876], [-27.41009202122191, -55.97881148045587]]}, {"nombre": "chacra 244", "coords": [[-27.3925711, -55.9391033], [-27.3924488, -55.9400317], [-27.3935086, -55.9401947], [-27.3936234, -55.9392632], [-27.3925711, -55.9391033]]}, {"nombre": "ID: 1931 Villa Cariño", "coords": [[-27.418469, -55.903789], [-27.418353, -55.9021801], [-27.4181601, -55.9010997], [-27.4176917, -55.900601], [-27.416433, -55.9007775], [-27.4164972, -55.9015922], [-27.417236, -55.9011505], [-27.4173801, -55.901511], [-27.4169422, -55.9018617], [-27.4170659, -55.9026184], [-27.4180027, -55.9022802], [-27.4180384, -55.9037023], [-27.418469, -55.903789]]}, {"nombre": "1927 La Tablada", "coords": [[-27.419684, -55.9084713], [-27.4195291, -55.9090241], [-27.4197182, -55.9091907], [-27.4207471, -55.9093223], [-27.4205788, -55.9111314], [-27.4211245, -55.9110422], [-27.421848, -55.9095797], [-27.4217201, -55.9091162], [-27.4206748, -55.9087761], [-27.419684, -55.9084713]]}, {"nombre": "1926 La Cantera", "coords": [[-27.4184716, -55.9039322], [-27.4178423, -55.9039147], [-27.4180713, -55.9053809], [-27.4180312, -55.9063997], [-27.4179754, -55.9073532], [-27.4172306, -55.9075173], [-27.4171419, -55.9088875], [-27.4195109, -55.9089471], [-27.4196118, -55.9085105], [-27.4187653, -55.9079741], [-27.4186295, -55.9070867], [-27.418439, -55.9063211], [-27.4182857, -55.9060005], [-27.4184459, -55.9054536], [-27.4184716, -55.9039322]]}, {"nombre": "1928 San Onofre", "coords": [[-27.4256692, -55.9220422], [-27.4231299, -55.921601], [-27.4240593, -55.913803], [-27.4265369, -55.9141485], [-27.4256692, -55.9220422]]}, {"nombre": "1966 San Onofre 2", "coords": [[-27.4240209, -55.9137944], [-27.4225938, -55.9135684], [-27.4221385, -55.9175932], [-27.4213395, -55.9174111], [-27.4214158, -55.9171522], [-27.4206703, -55.9169885], [-27.4208731, -55.9150049], [-27.4201864, -55.9148603], [-27.4198653, -55.9152322], [-27.4200848, -55.9160742], [-27.4196244, -55.9222028], [-27.42299, -55.9225944], [-27.4234057, -55.9187889], [-27.4227854, -55.9186693], [-27.4230537, -55.9166274], [-27.4236817, -55.9166831], [-27.4237711, -55.9155792], [-27.4225251, -55.9154432], [-27.4225921, -55.9145904], [-27.4238949, -55.914686], [-27.4240209, -55.9137944]]}, {"nombre": "1961 Altos de Bella Vista", "coords": [[-27.4147634, -55.9188888], [-27.4162538, -55.9200788], [-27.4161107, -55.9204541], [-27.4158014, -55.9235382], [-27.4139429, -55.9232434], [-27.4141227, -55.9208076], [-27.4147634, -55.9188888]]}, {"nombre": "1930 Los Lapachitos", "coords": [[-27.4135015, -55.9179254], [-27.4147158, -55.9188657], [-27.4143225, -55.9200353], [-27.4140781, -55.920817], [-27.413996, -55.9224607], [-27.4130099, -55.9223181], [-27.4135015, -55.9179254]]}, {"nombre": "ID: 1968 Cerro Pelón", "coords": [[-27.3619592, -55.887628], [-27.3629098, -55.8877598], [-27.3630468, -55.8865463], [-27.3623666, -55.8867931], [-27.3619824, -55.8871119], [-27.3619592, -55.887628]]}, {"nombre": "ID: 2073 Villa de La Chacra 65", "coords": [[-27.363648, -55.9102779], [-27.3637684, -55.9095189], [-27.3637778, -55.9088066], [-27.3646464, -55.9089665], [-27.3646061, -55.9093942], [-27.3655082, -55.9095075], [-27.3653691, -55.9109568], [-27.3644905, -55.9101415], [-27.3645162, -55.910467], [-27.363648, -55.9102779]]}, {"nombre": "ID: 1987 Villa del Barrio Rocamora", "coords": [[-27.3797226, -55.9106836], [-27.3787603, -55.9105638], [-27.3786893, -55.9114588], [-27.3790587, -55.9115321], [-27.3796571, -55.9111088], [-27.3797226, -55.9106836]]}, {"nombre": "ID: 1949 Villa de La Chacra 37", "coords": [[-27.3810788, -55.9060431], [-27.38117, -55.9051806], [-27.3809234, -55.905159], [-27.380843, -55.9060103], [-27.3810788, -55.9060431]]}, {"nombre": "ID: 2046 Chacra 210", "coords": [[-27.3813682, -55.8867431], [-27.3814083, -55.8864234], [-27.3800069, -55.8861521], [-27.379858, -55.8861455], [-27.3799327, -55.8865287], [-27.3813682, -55.8867431]]}, {"nombre": "ID: 1992 Villa de La Chacra 17", "coords": [[-27.3917328, -55.8934571], [-27.3901397, -55.8932275], [-27.3900572, -55.8941408], [-27.3916445, -55.8942969], [-27.3917328, -55.8934571]]}, {"nombre": "ID: 1994 Villa del Barrio Irigoyen", "coords": [[-27.4013053, -55.8964017], [-27.4019001, -55.8966594], [-27.4020826, -55.8949862], [-27.4017286, -55.895047], [-27.4014594, -55.8949518], [-27.4013053, -55.8964017]]}, {"nombre": "ID: 1993 Chacra 26", "coords": [[-27.4026383, -55.8949339], [-27.4028628, -55.8929474], [-27.4024831, -55.8928367], [-27.4024993, -55.8924223], [-27.401594, -55.8923058], [-27.4012551, -55.892466], [-27.4011128, -55.8937481], [-27.4019356, -55.8938596], [-27.4018284, -55.8947175], [-27.4026383, -55.8949339]]}, {"nombre": "ID: 2027 Madariaga", "coords": [[-27.4377678, -55.8887324], [-27.4359744, -55.8858591], [-27.4376032, -55.8843638], [-27.4401795, -55.8866571], [-27.4377678, -55.8887324]]}, {"nombre": "ID: 2025 El Piedral", "coords": [[-27.4468249, -55.888454], [-27.4477167, -55.8868831], [-27.4456408, -55.8853682], [-27.445013, -55.8841033], [-27.4442864, -55.8851976], [-27.4451789, -55.8859606], [-27.4461176, -55.8865585], [-27.4463279, -55.8863969], [-27.446992, -55.887064], [-27.446428, -55.8879375], [-27.4468249, -55.888454]]}, {"nombre": "ID: 2028 Los Paraísos", "coords": [[-27.4460163, -55.8918467], [-27.4462941, -55.8913997], [-27.4461894, -55.8912715], [-27.4468502, -55.8902374], [-27.4447781, -55.8887752], [-27.4443662, -55.8895662], [-27.4440251, -55.8892303], [-27.4436773, -55.8897134], [-27.4460163, -55.8918467]]}, {"nombre": "ID: 2065 El Porvenir", "coords": [[-27.4465983, -55.8923774], [-27.4469447, -55.8918802], [-27.4470827, -55.8917585], [-27.4468354, -55.8915108], [-27.4471806, -55.8907261], [-27.4468091, -55.8903699], [-27.446246, -55.8912957], [-27.446328, -55.8914027], [-27.446094, -55.8918757], [-27.4465983, -55.8923774]]}, {"nombre": "ID: 2052 Estepa", "coords": [[-27.4586786, -55.9098755], [-27.457654, -55.9096949], [-27.4573597, -55.9087993], [-27.4566891, -55.9088218], [-27.4562687, -55.9092931], [-27.4555966, -55.9091988], [-27.4551579, -55.9087277], [-27.4549483, -55.9087043], [-27.4544828, -55.9093412], [-27.4537864, -55.9096251], [-27.451808, -55.9082756], [-27.4517127, -55.9074041], [-27.4513935, -55.9072129], [-27.4512, -55.9072346], [-27.4511901, -55.9085107], [-27.452306, -55.909815], [-27.4536993, -55.9105496], [-27.4546037, -55.9103118], [-27.4559729, -55.9101922], [-27.4565202, -55.9105947], [-27.4581169, -55.9110896], [-27.4586786, -55.9098755]]}, {"nombre": "ID:1958 San Lucas", "coords": [[-27.4216268, -55.9224812], [-27.42151, -55.9233589], [-27.4210388, -55.9233633], [-27.4209098, -55.9242638], [-27.4228126, -55.9245148], [-27.4230314, -55.9226313], [-27.4216268, -55.9224812]]}, {"nombre": "ID: 1941 Prosol 1", "coords": [[-27.4084928, -55.9456381], [-27.4100606, -55.9461575], [-27.4109529, -55.9421834], [-27.4098734, -55.9419789], [-27.409982, -55.9409507], [-27.4084445, -55.9407651], [-27.4080029, -55.9444851], [-27.4086335, -55.9446938], [-27.4084928, -55.9456381]]}];
+var map = L.map('map',{ scrollWheelZoom:true });
+var calles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{ maxZoom:19, attribution:'© OpenStreetMap' });
+var satelite = L.layerGroup([
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{ maxZoom:19, attribution:'Esri' }),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{ maxZoom:19, opacity:0.9 })
+]);
+calles.addTo(map);
+L.control.layers({ '🗺️ Calles':calles, '🛰️ Satélite':satelite }, null, { collapsed:false }).addTo(map);
+
+var grupo = L.featureGroup().addTo(map);
+var sel = document.getElementById('barrio');
+POLIGONOS.forEach(function(p){
+  var esWireless = /wireless/i.test(p.nombre);
+  var color = esWireless ? '#0891b2' : '#16a34a';
+  var poly = L.polygon(p.coords, { color:color, weight:2, fillColor:color, fillOpacity:0.35 }).addTo(grupo);
+  poly.bindTooltip(p.nombre.replace(/^ID:\s*/,'').replace(/^\d+\s*/,''), {sticky:true});
+  var nombreLimpio = p.nombre.replace(/^ID:\s*/,'').replace(/^\d+\s*/,'');
+  var opt=document.createElement('option'); opt.textContent=nombreLimpio; opt.value=p.nombre; sel.appendChild(opt);
+  p._poly=poly;
+});
+map.fitBounds(grupo.getBounds(), {padding:[20,20]});
+
+// al elegir un barrio, centra en su polígono si hay match por nombre
+sel.addEventListener('change', function(){
+  var p = POLIGONOS.filter(function(x){ return x.nombre===sel.value; })[0];
+  if(p && p._poly){ map.fitBounds(p._poly.getBounds(), {padding:[40,40], maxZoom:16}); p._poly.openTooltip(); }
+  else { map.fitBounds(grupo.getBounds(), {padding:[20,20]}); }
+});
+</script>
+</body>
+</html>
