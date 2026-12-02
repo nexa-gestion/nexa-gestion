@@ -256,7 +256,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.44';
+  var VER='v4.45';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -1980,6 +1980,7 @@
       +'<div><label class="l">Depto/Casa</label>'+inp('depto',s.depto)+'</div>'
       +'<div><label class="l">Barrio</label>'+selFrom('barrio',REF.barrios.map(function(b){return b.nombre;}),s.barrio)+'</div>'
       +'<div><label class="l">Empresa</label>'+selFrom('empresa',REF.empresas.map(function(e){return e.nombre;}),s.empresa)+'</div>'
+      +'<div><label class="l">Canal <span style="color:var(--rojo)">*</span> <span class="muted">(¿cómo nos conoció?)</span></label>'+selFrom('canal',['Instagram','Facebook','Otra red social','Vendedor de calle','Familiar / Conocido','Fui cliente antes','Otro'],s.como_nos_conocio)+'</div>'
       +'<div><label class="l">Tipo de pedido</label><select id="fs-tipo"><option value="alta"'+((s.tipo_solicitud||'alta')==='alta'?' selected':'')+'>🆕 Alta nueva (instalación)</option><option value="cambio_plan"'+(s.tipo_solicitud==='cambio_plan'?' selected':'')+'>🔄 Cambio de plan / velocidad</option><option value="cambio_titularidad"'+(s.tipo_solicitud==='cambio_titularidad'?' selected':'')+'>👤 Cambio de titularidad</option></select></div>'
       +'<div><label class="l">Plan '+(s.tipo_solicitud==='cambio_plan'?'<span class="muted">(destino)</span>':'')+'</label><select id="fs-plan">'+planOpts+'</select></div>'
       +'<div><label class="l">Extras</label><div style="display:flex;gap:14px;align-items:center;height:40px"><label style="font-weight:600"><input type="checkbox" id="fs-tv"'+(s.tv_online?' checked':'')+'> TV</label><label style="font-weight:600"><input type="checkbox" id="fs-fut"'+(s.pack_futbol?' checked':'')+'> Fútbol</label></div></div>'
@@ -2001,7 +2002,7 @@
       function v(id){ var e=document.getElementById('fs-'+id); return e?(e.type==='checkbox'?e.checked:e.value.trim()):''; }
       var o={ nombre:v('nombre'),apellido:v('apellido'),doc_numero:v('doc_numero')||null,telefono:v('telefono'),telefono_alt:v('telefono_alt')||null,
         email:v('email')||null,calle:v('calle'),numero:v('numero'),piso:v('piso')||null,depto:v('depto')||null,
-        barrio:v('barrio')||null,empresa:v('empresa')||null,observaciones:v('obs')||null,tv_online:v('tv'),pack_futbol:v('fut') };
+        barrio:v('barrio')||null,empresa:v('empresa')||null,como_nos_conocio:v('canal')||null,observaciones:v('obs')||null,tv_online:v('tv'),pack_futbol:v('fut') };
       var pid=document.getElementById('fs-plan').value; o.plan_id=pid?Number(pid):null;
       var tipoEl=document.getElementById('fs-tipo'); if(tipoEl) o.tipo_solicitud=tipoEl.value||'alta';
       var diaEl=document.getElementById('fs-dia'), frEl=document.getElementById('fs-franja');
@@ -2017,6 +2018,7 @@
     document.getElementById('fs-close').addEventListener('click',cerrarModal);
     document.getElementById('fs-save').addEventListener('click',function(){
       var btn=this; btn.disabled=true; var o=leer();
+      if(!s.id && !o.como_nos_conocio){ btn.disabled=false; document.getElementById('fs-err').textContent='Elegí el canal (¿cómo nos conoció?) antes de guardar.'; return; }
       _solPersist(o).then(function(){ btn.disabled=false; toast('Cambios guardados ✓'); })
         .catch(function(){ btn.disabled=false; document.getElementById('fs-err').textContent='No se pudo guardar.'; });
     });
@@ -2030,6 +2032,7 @@
     document.getElementById('fs-conv').addEventListener('click',function(){
       var err=document.getElementById('fs-err'); var o=leer();
       if(!o.nombre||!o.telefono){ err.textContent='Nombre y teléfono son obligatorios.'; return; }
+      if(!o.como_nos_conocio){ err.textContent='Elegí el canal (¿cómo nos conoció?). Es obligatorio.'; return; }
       var btn=this;
       // Cambio de titularidad = trámite administrativo: el servicio YA existe, así que NO se crea cliente ni OT.
       // Solo se guarda el pedido y se marca gestionado; el cambio real lo hace el admin en ISPcube.

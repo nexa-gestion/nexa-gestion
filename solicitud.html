@@ -360,19 +360,19 @@
     h += '</div>';
     h += '</div>';
 
-    // ── 7) ¿Ya sos cliente? (salvo Itaembé-cambio, que ya lo es) ──
-    if(!esCambio){
-      h += '<div class="card">';
-      h += '<label class="chk'+(f.yaCliente?' on':'')+'" id="chk-cli"><input type="checkbox" id="yaCliente"'+(f.yaCliente?' checked':'')+'><span><span class="t">Ya soy cliente de Nexa</span><br><span class="s">Marcá esto si querés sumar un servicio a tu cuenta</span></span></label>';
-      if(f.yaCliente){ h += '<div class="label">Tu número de cliente (si lo sabés)</div><input id="numCli" inputmode="numeric" placeholder="N° de cliente" value="'+esc(f.numCli)+'">'; }
-      h += '</div>';
-    }
-
-    // ── 7b) ¿Cómo nos conociste? (solo en link general; con vendedor el alta ya queda atribuida a él) ──
+    // ── 7) ¿Cómo nos conociste? (solo en link general; con vendedor el alta ya queda atribuida a él) ──
     if(!VENDEDOR){
       var CNC=['Instagram','Facebook','Otra red social','Vendedor de calle','Familiar / Conocido','Fui cliente antes','Otro'];
       h += '<div class="card"><div class="label">¿Cómo nos conociste? <span class="req">*</span></div>';
       h += '<select id="cnc"><option value="">— Elegí una opción —</option>'+CNC.map(function(o){ return '<option value="'+esc(o)+'"'+(f.cnc===o?' selected':'')+'>'+esc(o)+'</option>'; }).join('')+'</select>';
+      h += '</div>';
+    }
+
+    // ── 7b) ¿Ya sos cliente? (salvo Itaembé-cambio, que ya lo es) ──
+    if(!esCambio){
+      h += '<div class="card">';
+      h += '<label class="chk'+(f.yaCliente?' on':'')+'" id="chk-cli"><input type="checkbox" id="yaCliente"'+(f.yaCliente?' checked':'')+'><span><span class="t">Ya soy cliente de Nexa</span><br><span class="s">Marcá esto si querés sumar un servicio a tu cuenta</span></span></label>';
+      if(f.yaCliente){ h += '<div class="label">Tu número de cliente (si lo sabés)</div><input id="numCli" inputmode="numeric" placeholder="N° de cliente" value="'+esc(f.numCli)+'">'; }
       h += '</div>';
     }
 
