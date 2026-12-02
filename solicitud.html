@@ -72,7 +72,7 @@
 (function(){
   'use strict';
   // ── CONFIG ────────────────────────────────────────────────────────────
-  var VER = 'v0.23';
+  var VER = 'v0.24';
   var SB_URL = 'https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H = { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY };
@@ -371,8 +371,8 @@
     // ── 7b) ¿Cómo nos conociste? (solo en link general; con vendedor el alta ya queda atribuida a él) ──
     if(!VENDEDOR){
       var CNC=['Instagram','Facebook','Otra red social','Vendedor de calle','Familiar / Conocido','Fui cliente antes','Otro'];
-      h += '<div class="card"><div class="label">¿Cómo nos conociste?</div>';
-      h += '<select id="cnc"><option value="">— Elegí una opción (opcional) —</option>'+CNC.map(function(o){ return '<option value="'+esc(o)+'"'+(f.cnc===o?' selected':'')+'>'+esc(o)+'</option>'; }).join('')+'</select>';
+      h += '<div class="card"><div class="label">¿Cómo nos conociste? <span class="req">*</span></div>';
+      h += '<select id="cnc"><option value="">— Elegí una opción —</option>'+CNC.map(function(o){ return '<option value="'+esc(o)+'"'+(f.cnc===o?' selected':'')+'>'+esc(o)+'</option>'; }).join('')+'</select>';
       h += '</div>';
     }
 
@@ -476,6 +476,7 @@
     var _frObj=FRANJAS.filter(function(x){return x.id===f.franjaPref;})[0];
     if(_frObj && libreFranja(f.diaPref,_frObj)<=0){ err.textContent='Esa franja se completó recién. Elegí otro día u otra franja.'; render(); return; }
     if(gps.lat==null && !gps.desc){ err.textContent='📍 Falta la ubicación. Tocá «Enviar mi ubicación»: si estás en el domicilio mandás el GPS, si no, describís cómo llegar.'; return; }
+    if(!VENDEDOR && !f.cnc){ err.textContent='Contanos cómo nos conociste (elegí una opción).'; return; }
     if(!f.terminos){ err.textContent='Tenés que aceptar los términos para continuar.'; return; }
     err.textContent='';
 
