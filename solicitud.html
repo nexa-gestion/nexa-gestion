@@ -72,7 +72,7 @@
 (function(){
   'use strict';
   // ── CONFIG ────────────────────────────────────────────────────────────
-  var VER = 'v0.26';
+  var VER = 'v0.27';
   var SB_URL = 'https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H = { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY };
@@ -285,7 +285,7 @@
         _covEl=document.createElement('div');
         _covEl.style.cssText='width:100%;height:280px;border-radius:10px;border:1px solid #cbd5e1';
         slot.appendChild(_covEl);
-        _covMap=L.map(_covEl,{scrollWheelZoom:false, renderer:L.canvas()}).setView([-27.39,-55.93],12);
+        _covMap=L.map(_covEl,{scrollWheelZoom:false}).setView([-27.39,-55.93],12);
         var calles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19, attribution:'© OpenStreetMap'});
         var sat=L.layerGroup([
           L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19}),
@@ -295,7 +295,7 @@
         L.control.layers({ '🗺️ Calles':calles, '🛰️ Satélite':sat }, null, {collapsed:true}).addTo(_covMap);
         fetch('cobertura.geojson?'+VER).then(function(r){ return r.ok?r.json():null; }).then(function(gj){
           if(!gj) return;
-          var capa=L.geoJSON(gj,{style:{stroke:false, fillColor:'#16a34a', fillOpacity:0.30}}).addTo(_covMap);
+          var capa=L.geoJSON(gj,{style:{color:'#15803d', weight:1, fillColor:'#16a34a', fillOpacity:0.35}}).addTo(_covMap);
           try{ _covMap.fitBounds(capa.getBounds(),{padding:[15,15]}); }catch(e){}
         }).catch(function(){});
       } else {
