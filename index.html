@@ -211,6 +211,7 @@
       <a data-v="cerrarot">✔️ Cerrar OTs</a>
       <a data-v="validacion">✅ Validación <span class="nbadge" id="nav-val-badge" style="display:none">0</span></a>
       <a data-v="solicitudes">📥 Solicitudes</a>
+      <a data-v="links">🔗 Links para compartir</a>
       <a data-v="tickets">🎫 Tickets ISP</a>
       <a data-v="cobertura">📍 Cobertura / Red</a>
       <a data-v="ocupacion">📊 Ocupación de red</a>
@@ -255,7 +256,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.42';
+  var VER='v4.43';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -480,7 +481,7 @@
   // Drawer del menú en celular (hamburguesa + fondo)
   function _sideToggle(open){ var s=document.getElementById('side'), bd=document.getElementById('side-bd'); if(!s)return; var w=(open==null)?!s.classList.contains('open'):open; s.classList.toggle('open',w); if(bd)bd.classList.toggle('open',w); }
   (function(){ var h=document.getElementById('mham'), bd=document.getElementById('side-bd'); if(h)h.addEventListener('click',function(){ _sideToggle(); }); if(bd)bd.addEventListener('click',function(){ _sideToggle(false); }); })();
-  function ir(v){ ({dashboard:vDashboard,clientes:vClientes,solicitudes:vSolicitudes,ordenes:vOrdenes,asignar:vAsignar,agenda:vAgenda,mapadia:vMapaDia,cerrarot:vCerrarOT,validacion:vValidacion,deposito:vDeposito,'cuadrillas-adm':vCuadrillas,manoobra:vTiposTrabajo,cuentastv:vCuentasTV,desconexiones:vDesconexiones,bajas:vBajas,cobranza:vCobranza,ispcargar:vIspCargar,tickets:vTickets,precios:vPrecios,cobertura:vCobertura,ocupacion:vOcupacion,expansion:vExpansion,usuarios:vUsuarios,vendedores:vVendedores,comisiones:vComisiones,actividad:vActividad,informes:vInformes,gerencial:vGerencial,ranking:vRanking,rechazos:vRechazos,solrechazadas:vSolRechazadas,recuperables:vRecuperables,servicios:vServicios,telemetria:vTelemetria,config:vConfig}[v]||vDashboard)(); }
+  function ir(v){ ({dashboard:vDashboard,clientes:vClientes,solicitudes:vSolicitudes,links:vLinks,ordenes:vOrdenes,asignar:vAsignar,agenda:vAgenda,mapadia:vMapaDia,cerrarot:vCerrarOT,validacion:vValidacion,deposito:vDeposito,'cuadrillas-adm':vCuadrillas,manoobra:vTiposTrabajo,cuentastv:vCuentasTV,desconexiones:vDesconexiones,bajas:vBajas,cobranza:vCobranza,ispcargar:vIspCargar,tickets:vTickets,precios:vPrecios,cobertura:vCobertura,ocupacion:vOcupacion,expansion:vExpansion,usuarios:vUsuarios,vendedores:vVendedores,comisiones:vComisiones,actividad:vActividad,informes:vInformes,gerencial:vGerencial,ranking:vRanking,rechazos:vRechazos,solrechazadas:vSolRechazadas,recuperables:vRecuperables,servicios:vServicios,telemetria:vTelemetria,config:vConfig}[v]||vDashboard)(); }
   function setNav(v){ Array.prototype.forEach.call(document.querySelectorAll('#nav a'),function(x){ x.classList.toggle('on', x.getAttribute('data-v')===v); }); }
   function navTo(v){ setNav(v); ir(v); }
   function refrescarOT(){ var on=document.querySelector('#nav a.on'); var v=on?on.getAttribute('data-v'):''; if(v==='validacion'){ vValidacion(); } else if(v==='cerrarot'){ if(typeof cargarCerrarOT==='function') cargarCerrarOT(); } else if(typeof cargarOT==='function'&&document.getElementById('ot-tabla')){ cargarOT(); } }
@@ -1872,6 +1873,7 @@
         {k:'dni',t:'DNI',sort:function(s){return s.doc_numero||'';},r:function(s){return esc(s.doc_numero||'');}},
         {k:'telefono',t:'Teléfono',sort:function(s){return s.telefono||'';},r:function(s){return '<span class="telcell">'+esc(s.telefono||'')+waMini(s.telefono,(s.nombre||'')+' '+(s.apellido||''),'INSTALACION',s.domicilio_full)+'</span>';}},
         {k:'barrio',t:'Barrio',sort:function(s){return s.barrio||'';},r:function(s){return esc(s.barrio||'');}},
+        {k:'canal',t:'Canal',sort:function(s){return s.como_nos_conocio||'';},r:function(s){return s.como_nos_conocio?('<span style="white-space:nowrap">'+esc(s.como_nos_conocio)+'</span>'):'<span class="muted">—</span>';}},
         {k:'dia',t:'Día pedido',sort:function(s){return (_solRiesgo(s)?'0':'1')+(s.dia_preferido||'');},r:function(s){return s.dia_preferido?('<b style="white-space:nowrap">'+esc(fmtFecha(s.dia_preferido))+'</b>'+(_solRiesgo(s)?' <span class="pill" style="background:#fef2f2;color:#b91c1c;white-space:nowrap">⚠️ fuera de corte</span>':'')):'<span class="muted">—</span>';}},
         {k:'franja',t:'Franja',sort:function(s){return s.franja_preferida||'';},r:function(s){return s.franja_preferida?('<span style="white-space:nowrap">'+esc(_franjaLbl(s.franja_preferida))+'</span>'):'<span class="muted">—</span>';}},
         {k:'plan',t:'Plan internet',sort:function(s){return s.planes?s.planes.nombre:(s.plan_texto||'');},r:function(s){return esc(s.planes?s.planes.nombre:(s.plan_texto||'—'));}},
@@ -1882,7 +1884,7 @@
       ];
       var cont=document.getElementById('sol-tabla');
       function pintaSol(q){ q=(q||'').toLowerCase().trim(); var toks=q.split(/\s+/).filter(Boolean);
-        var rs=toks.length? d.filter(function(s){ var hay=((s.nombre||'')+' '+(s.apellido||'')+' '+(s.empresa||'')+' '+(s.doc_numero||'')+' '+(s.telefono||'')+' '+(s.barrio||'')+' '+(s.planes?s.planes.nombre:(s.plan_texto||''))).toLowerCase(); return toks.every(function(t){return hay.indexOf(t)>=0;}); }) : d;
+        var rs=toks.length? d.filter(function(s){ var hay=((s.nombre||'')+' '+(s.apellido||'')+' '+(s.empresa||'')+' '+(s.doc_numero||'')+' '+(s.telefono||'')+' '+(s.barrio||'')+' '+(s.como_nos_conocio||'')+' '+(s.planes?s.planes.nombre:(s.plan_texto||''))).toLowerCase(); return toks.every(function(t){return hay.indexOf(t)>=0;}); }) : d;
         // Coordinadas = el cliente ya eligió día (y franja) → se muestran arriba, ordenadas por día, para asignarlas primero
         var coord=rs.filter(function(s){return !!s.dia_preferido;}).sort(function(a,b){ var ra=_solRiesgo(a)?0:1, rb=_solRiesgo(b)?0:1; if(ra!==rb) return ra-rb; var k=(a.dia_preferido<b.dia_preferido?-1:(a.dia_preferido>b.dia_preferido?1:0)); return k||((a.franja_preferida||'')<(b.franja_preferida||'')?-1:1); });
         var resto=rs.filter(function(s){return !s.dia_preferido;});
@@ -5618,6 +5620,35 @@
       toast('✅ Desconexión generada — está en Pendientes'); _dxBadge();
       if(window._dxState.ver==='cand') _dxCandidatos();
     }).catch(function(){ toast('Ya tiene una baja abierta o no se pudo generar.'); vDesconexiones(); });
+  }
+
+  // ══════════ 🔗 LINKS PARA COMPARTIR ══════════ (todos los links copiables en un solo lugar)
+  function vLinks(){
+    loading();
+    var base=location.href.replace(/[#?].*$/,'').replace(/[^/]*$/,'');
+    var altaLink=base+'solicitud.html';
+    function row(icono,titulo,desc,url,disabled){
+      if(disabled) return '<div class="card" style="opacity:.6"><div style="font-weight:700">'+icono+' '+esc(titulo)+'</div><div class="muted" style="font-size:13px;margin-top:3px">'+esc(desc)+'</div></div>';
+      return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">'
+        +'<div style="min-width:200px;flex:1"><div style="font-weight:700">'+icono+' '+esc(titulo)+'</div><div class="muted" style="font-size:12.5px;margin-top:3px">'+esc(desc)+'</div>'
+        +'<div style="font-family:monospace;font-size:12px;word-break:break-all;background:#f8fafc;border:1px solid var(--bord);border-radius:8px;padding:6px 9px;margin-top:6px">'+esc(url)+'</div></div>'
+        +'<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-2 lk-copy" data-u="'+esc(url)+'">⧉ Copiar</button><button class="btn btn-2 lk-wa" data-u="'+esc(url)+'">🟢 WhatsApp</button></div>'
+        +'</div></div>';
+    }
+    sbGet('vendedores?activo=eq.true&select=id,nombre,token&order=nombre').then(function(vs){
+      vs=Array.isArray(vs)?vs:[];
+      var conTok=vs.filter(function(v){return v.token;});
+      var h='<h1>🔗 Links para compartir</h1><p class="sub">Copiá cualquier link y mandalo por WhatsApp. Todos en un solo lugar.</p>';
+      h+='<h3 style="margin:14px 0 6px">Generales</h3>';
+      h+=row('🆕','Solicitud de alta (general)','Para quien no viene por un vendedor. El cliente elige plan, día y «cómo nos conoció».',altaLink,false);
+      h+=row('📉','Solicitud de baja','Se activa cuando esté publicada la baja pública (es por cliente, se genera desde su ficha).','',true);
+      h+='<h3 style="margin:20px 0 6px">Por vendedor <span class="muted" style="font-weight:400">('+conTok.length+')</span></h3>';
+      if(!conTok.length){ h+='<div class="card center muted">Ningún vendedor con link generado todavía. Generalos en 🧑‍💼 Vendedores.</div>'; }
+      else conTok.forEach(function(v){ h+=row('🧑‍💼','Vendedor: '+v.nombre,'El cliente que entra por este link queda atribuido a '+v.nombre+'.',base+'solicitud.html?v='+encodeURIComponent(v.token),false); });
+      view.innerHTML=h;
+      Array.prototype.forEach.call(view.querySelectorAll('.lk-copy'),function(c){ c.addEventListener('click',function(){ var u=c.getAttribute('data-u'); if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(u).then(function(){ var o=c.textContent; c.textContent='✓ copiado'; setTimeout(function(){c.textContent=o;},1500); },function(){ prompt('Copiá el link:',u); }); } else prompt('Copiá el link:',u); }); });
+      Array.prototype.forEach.call(view.querySelectorAll('.lk-wa'),function(w){ w.addEventListener('click',function(){ window.open('https://wa.me/?text='+encodeURIComponent(w.getAttribute('data-u')),'_blank'); }); });
+    }).catch(function(){ view.innerHTML='<h1>🔗 Links para compartir</h1><div class="center" style="color:var(--rojo)">No se pudo cargar.</div>'; });
   }
 
   // ══════════ VENDEDORES ══════════ (ABM + link propio de solicitud)

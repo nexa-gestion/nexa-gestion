@@ -368,6 +368,14 @@
       h += '</div>';
     }
 
+    // ── 7b) ¿Cómo nos conociste? (solo en link general; con vendedor el alta ya queda atribuida a él) ──
+    if(!VENDEDOR){
+      var CNC=['Instagram','Facebook','Otra red social','Vendedor de calle','Familiar / Conocido','Fui cliente antes','Otro'];
+      h += '<div class="card"><div class="label">¿Cómo nos conociste?</div>';
+      h += '<select id="cnc"><option value="">— Elegí una opción (opcional) —</option>'+CNC.map(function(o){ return '<option value="'+esc(o)+'"'+(f.cnc===o?' selected':'')+'>'+esc(o)+'</option>'; }).join('')+'</select>';
+      h += '</div>';
+    }
+
     // ── 8) Términos + enviar ──
     h += '<div class="card">';
     h += '<div id="terms-precio" style="font-size:14px;color:#1e3a5f;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px 12px;margin-bottom:10px;display:none"></div>';
@@ -419,6 +427,7 @@
     var ps=document.getElementById('plan'); if(ps) f.plan_id = ps.value;
     var pt=document.getElementById('plan_texto'); if(pt) f.plan_texto = pt.value.trim();
     var dd=document.getElementById('dia'); if(dd) f.diaPref = dd.value;
+    var cn=document.getElementById('cnc'); if(cn) f.cnc = cn.value;
   }
 
   function pedirUbicacion(){
@@ -490,6 +499,7 @@
       tv_online:!!f.tv, pack_futbol:!!f.futbol,
       ya_es_cliente:!!f.yaCliente, numero_cliente_existente:(f.yaCliente?(f.numCli||null):null),
       tipo_solicitud:tipoSolicDB, dia_preferido:f.diaPref||null, franja_preferida:f.franjaPref||null,
+      como_nos_conocio:(VENDEDOR?('Vendedor: '+VENDEDOR.nombre):(f.cnc||null)),
       terminos_aceptados:!!f.terminos, estado:'pendiente', origen:(VENDEDOR?'vendedor':'link'),
       vendedor_id:(VENDEDOR?VENDEDOR.id:null)
     };
