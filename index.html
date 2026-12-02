@@ -255,7 +255,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.41';
+  var VER='v4.42';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -4036,6 +4036,7 @@
   function vRanking(){
     if(!(USER&&(USER.rol==='superadmin'||USER.rol==='gerencial'))){ view.innerHTML='<h1>🏆 Ranking</h1><div class="center">Solo disponible para gerencia y superadmin.</div>'; return; }
     if(!window._rk) window._rk={desde:_mesInicioISO(),hasta:_hoyISO(),per:'mes'};
+    window._rkSel=null;
     var rk=window._rk;
     var pb=function(p,l){ return '<button class="btn '+(rk.per===p?'btn-pri':'btn-2')+' rk-per" data-p="'+p+'">'+l+'</button>'; };
     view.innerHTML='<h1>📊 Informes de cuadrillas</h1><p class="sub">Producción y actividad por cuadrilla en el período. Cuenta TODO lo que hace el técnico: trabajos completados, cortes, y también las visitas sin éxito (intentos, parciales, no realizadas). Solo gerencia y superadmin.</p>'
@@ -4064,10 +4065,12 @@
       sbGetAll('desconexion_intentos?created_at=gte.'+rk.desde+'&created_at=lte.'+hh+'&cuadrilla_id=not.is.null&select=cuadrilla_id').catch(function(){return [];}),
       sbGetAll('desconexiones?estado=eq.PARCIAL&updated_at=gte.'+rk.desde+'&updated_at=lte.'+hh+'&cuadrilla_id=not.is.null&select=cuadrilla_id').catch(function(){return [];}),
       // RETENCIONES: clientes salvados (compromiso/pagó) por la gestión del técnico — por cerrado_por (quien la hizo)
-      sbGetAll('desconexiones?estado=in.(COMPROMISO_PAGO,ANULADA_PAGO)&resuelto_at=gte.'+rk.desde+'&resuelto_at=lte.'+hh+'&cerrado_por=not.is.null&select=estado,cerrado_por').catch(function(){return [];})
+      sbGetAll('desconexiones?estado=in.(COMPROMISO_PAGO,ANULADA_PAGO)&resuelto_at=gte.'+rk.desde+'&resuelto_at=lte.'+hh+'&cerrado_por=not.is.null&select=estado,cerrado_por').catch(function(){return [];}),
+      // EQUIPOS RECUPERADOS: equipo recibido en depósito (dato completo y 100% fechado), anclado por deposito_at
+      sbGetAll('desconexiones?equipo_recibido=is.true&deposito_at=gte.'+rk.desde+'&deposito_at=lte.'+hh+'&cuadrilla_id=not.is.null&select=cuadrilla_id').catch(function(){return [];})
     ]).then(function(r){
-      var ots=Array.isArray(r[0])?r[0]:[], desc=Array.isArray(r[1])?r[1]:[], intentosDx=Array.isArray(r[2])?r[2]:[], parcialesDx=Array.isArray(r[3])?r[3]:[], retencDx=Array.isArray(r[4])?r[4]:[];
-      var ags={}, ag=function(cid){ return ags[cid]||(ags[cid]={cerr:0,exito:0,noreal:0,valid:0,tmin:0,tcount:0,inst:0,rep:0,otros:0,cortes:0,visitas:0,parciales:0,retenc:0,comprom:0}); };
+      var ots=Array.isArray(r[0])?r[0]:[], desc=Array.isArray(r[1])?r[1]:[], intentosDx=Array.isArray(r[2])?r[2]:[], parcialesDx=Array.isArray(r[3])?r[3]:[], retencDx=Array.isArray(r[4])?r[4]:[], equiposDx=Array.isArray(r[5])?r[5]:[];
+      var ags={}, ag=function(cid){ return ags[cid]||(ags[cid]={cerr:0,exito:0,noreal:0,valid:0,tmin:0,tcount:0,inst:0,rep:0,otros:0,cortes:0,visitas:0,parciales:0,retenc:0,comprom:0,equipos:0}); };
       ots.forEach(function(o){ var a=ag(o.cuadrilla_id); a.cerr++;
         // CANCELADA/NO_REALIZADA que el técnico cerró = visita que no terminó en trabajo hecho (no exitosa)
         if(o.estado==='CANCELADA'||o.estado==='NO_REALIZADA'){ a.noreal++; return; }
@@ -4080,10 +4083,12 @@
       intentosDx.forEach(function(x){ ag(x.cuadrilla_id).visitas++; });
       parcialesDx.forEach(function(x){ ag(x.cuadrilla_id).parciales++; });
       retencDx.forEach(function(x){ var a=ag(x.cerrado_por); if(x.estado==='ANULADA_PAGO') a.retenc++; else if(x.estado==='COMPROMISO_PAGO') a.comprom++; });
+      equiposDx.forEach(function(x){ ag(x.cuadrilla_id).equipos++; });
       var nombres={}; (REF.cuadrillas||[]).forEach(function(c){ nombres[c.id]=c.nombre; });
       var rows=Object.keys(ags).map(function(cid){ var a=ags[cid]; var visitas=a.visitas+a.parciales+a.noreal; return {
+        cid:cid,
         nom:(nombres[cid]||('Cuadrilla #'+cid)),
-        trabajos:a.exito+a.cortes, exito:a.exito, noreal:a.noreal, cortes:a.cortes,
+        trabajos:a.exito+a.cortes, exito:a.exito, noreal:a.noreal, cortes:a.cortes, equipos:a.equipos,
         inst:a.inst, rep:a.rep, otros:a.otros, visitas:visitas, retenc:a.retenc, comprom:a.comprom,
         actividad:a.exito+a.cortes+visitas+a.retenc+a.comprom,
         efect:a.cerr?Math.round(a.exito/a.cerr*100):0,
@@ -4116,6 +4121,7 @@
       ['Repar.',function(r){return r.rep;},function(r){return r.rep;}],
       ['Otros',function(r){return r.otros;},function(r){return r.otros;}],
       ['Cortes',function(r){return r.cortes;},function(r){return r.cortes;}],
+      ['📦 Equipos',function(r){return r.equipos;},function(r){return r.equipos;}],
       ['🤝 Retenc.',function(r){return r.retenc;},function(r){return r.retenc;}],
       ['📋 Comprom.',function(r){return r.comprom;},function(r){return r.comprom;}],
       ['Visitas s/éxito',function(r){return r.visitas;},function(r){return r.visitas;}],
@@ -4130,11 +4136,14 @@
       var ds=rows.slice().sort(function(a,b){ var va=C[si][2](a),vb=C[si][2](b); return (va<vb?-1:va>vb?1:0)*sd; });
       var medal=['🥇','🥈','🥉'];
       var ths='<th style="padding:6px 4px;text-align:left">#</th>'+C.map(function(c,i){ return '<th data-i="'+i+'" style="padding:6px 4px;cursor:pointer;white-space:nowrap;user-select:none'+(i>=1?';text-align:right':'')+'">'+esc(c[0])+(si===i?(sd>0?' ▲':' ▼'):' ⇅')+'</th>'; }).join('');
-      var trs=ds.map(function(r,idx){ var pos=(si===1&&sd<0)?(medal[idx]||(idx+1)):(idx+1); return '<tr style="border-top:1px solid var(--bord)"><td style="padding:6px 4px;font-weight:700">'+pos+'</td>'+C.map(function(col,i){ var v=esc(col[1](r)); if(i===1) v='<b>'+v+'</b>'; return '<td style="padding:6px 4px'+(i>=1?';text-align:right':'')+'">'+v+'</td>'; }).join('')+'</tr>'; }).join('');
+      var trs=ds.map(function(r,idx){ var pos=(si===1&&sd<0)?(medal[idx]||(idx+1)):(idx+1); return '<tr class="rk-row" data-cid="'+esc(r.cid)+'" data-nom="'+esc(r.nom)+'" title="Ver los trabajos de esta cuadrilla" style="border-top:1px solid var(--bord);cursor:pointer"><td style="padding:6px 4px;font-weight:700">'+pos+'</td>'+C.map(function(col,i){ var v=esc(col[1](r)); if(i===1) v='<b>'+v+'</b>'; return '<td style="padding:6px 4px'+(i>=1?';text-align:right':'')+'">'+v+'</td>'; }).join('')+'</tr>'; }).join('');
       cont.innerHTML='<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div class="label" style="margin:0">🏆 Ranking · '+rows.length+' cuadrilla(s)</div><button class="btn btn-2 btn-sm" id="rk-csv">⬇️ Excel</button></div>'
         +'<div style="overflow:auto;margin-top:8px"><table style="width:100%;font-size:13px;border-collapse:collapse"><thead><tr style="text-align:left;color:#64748b">'+ths+'</tr></thead><tbody>'+trs+'</tbody></table></div>'
-        +'<div class="muted" style="font-size:11.5px;margin-top:6px"><b>Trabajos</b> = OTs cerradas con éxito + cortes. <b>Visitas s/éxito</b> = intentos de retiro/corte + desconexiones a medias + no realizadas (trabajo que igual se hizo). <b>🤝 Retenc.</b> = clientes que pagaron y se quedaron (retención efectiva). <b>📋 Comprom.</b> = compromisos de pago tomados por el técnico (gestión; todavía no es retención hasta que pague). <b>Actividad total</b> = trabajos + visitas s/éxito + retenciones + compromisos (el esfuerzo real). <b>% efect.</b> = exitosas / cerradas. <b>T. prom.</b> = duración promedio de la visita. <b>% validado</b> = de las exitosas, cuántas validó oficina.</div></div>';
+        +'<div class="muted" style="font-size:11.5px;margin-top:6px">👉 <b>Tocá una cuadrilla</b> para ver abajo el detalle de sus trabajos. &nbsp;<b>Trabajos</b> = OTs cerradas con éxito + cortes. <b>📦 Equipos</b> = equipos recuperados y recibidos en depósito (por fecha de recepción). <b>Visitas s/éxito</b> = intentos de retiro/corte + desconexiones a medias + no realizadas (trabajo que igual se hizo). <b>🤝 Retenc.</b> = clientes que pagaron y se quedaron (retención efectiva). <b>📋 Comprom.</b> = compromisos de pago tomados por el técnico (gestión; todavía no es retención hasta que pague). <b>Actividad total</b> = trabajos + visitas s/éxito + retenciones + compromisos (el esfuerzo real). <b>% efect.</b> = exitosas / cerradas. <b>T. prom.</b> = duración promedio de la visita. <b>% validado</b> = de las exitosas, cuántas validó oficina.</div></div>'
+        +'<div id="rk-detalle" style="margin-top:12px"></div>';
       Array.prototype.forEach.call(cont.querySelectorAll('th[data-i]'),function(th){ th.addEventListener('click',function(){ var i=Number(th.getAttribute('data-i')); if(si===i) sd=-sd; else { si=i; sd=(i>=1?-1:1); } pintar(); }); });
+      Array.prototype.forEach.call(cont.querySelectorAll('.rk-row'),function(tr){ tr.addEventListener('click',function(){ window._rkSel={cid:tr.getAttribute('data-cid'),nom:tr.getAttribute('data-nom')}; _rkDetalle(window._rkSel.cid, window._rkSel.nom); }); });
+      if(window._rkSel){ _rkDetalle(window._rkSel.cid, window._rkSel.nom); }
       document.getElementById('rk-csv').addEventListener('click',function(){
         var lines=[['#'].concat(C.map(function(c){return c[0];})).join(';')].concat(ds.map(function(r,idx){ return [idx+1].concat(C.map(function(col){ return '"'+String(col[1](r)).replace(/"/g,'""')+'"'; })).join(';'); }));
         var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\n')],{type:'text/csv;charset=utf-8'})); a.download='ranking_cuadrillas.csv'; document.body.appendChild(a); a.click(); a.remove(); toast('CSV exportado');
@@ -4142,6 +4151,47 @@
     }
     if(!rows.length){ cont.innerHTML='<div class="card center muted">Sin trabajos cerrados en el período.</div>'; return; }
     pintar();
+  }
+  // Detalle de trabajos de una cuadrilla (drill-down al tocar una fila del ranking)
+  function _rkDetalle(cid, nombre){
+    var box=document.getElementById('rk-detalle'); if(!box) return;
+    box.innerHTML='<div class="card"><div class="label" style="margin:0">🧾 Trabajos de '+esc(nombre)+'</div><div class="center" style="padding:14px"><div class="spin"></div></div></div>';
+    try{ box.scrollIntoView({behavior:'smooth',block:'nearest'}); }catch(e){}
+    var rk=window._rk, hh=rk.hasta+'T23:59:59';
+    Promise.all([
+      sbGetAll('ordenes_trabajo?cuadrilla_id=eq.'+cid+'&fin_tec_at=gte.'+rk.desde+'&fin_tec_at=lte.'+hh+'&select=id,numero,tipo,estado,fin_tec_at,validado_admin_at,clientes(id,nombre,apellido,numero_cliente,barrio)&order=fin_tec_at.desc').catch(function(){return [];}),
+      sbGetAll('desconexiones?cuadrilla_id=eq.'+cid+'&finalizado_at=gte.'+rk.desde+'&finalizado_at=lte.'+hh+'&select=id,estado,finalizado_at,recupero_equipo,equipo_recibido,equipos_texto,equipo_serial,clientes(id,nombre,apellido,numero_cliente,barrio)&order=finalizado_at.desc').catch(function(){return [];})
+    ]).then(function(r){
+      var ots=Array.isArray(r[0])?r[0]:[], desc=Array.isArray(r[1])?r[1]:[];
+      var items=[];
+      ots.forEach(function(o){ var t=o.tipo||'OTRO';
+        items.push({ f:o.fin_tec_at, kind:(t==='INSTALACION'?'Instalación':t==='REPARACION'?'Reparación':'Otro'), cat:'OT', id:o.id, numero:o.numero, estado:o.estado, cli:(o.clientes||{}), extra:(o.validado_admin_at?'✔️ validado':'') }); });
+      desc.forEach(function(x){ var eq=(x.equipos_texto||x.equipo_serial||'').trim(); var recup=(x.equipo_recibido||x.recupero_equipo);
+        items.push({ f:x.finalizado_at, kind:'Corte/Baja', cat:'DESC', id:x.id, numero:'', estado:x.estado, cli:(x.clientes||{}), extra:(recup?('📦 equipo'+(eq?' '+esc(eq):'')):'') }); });
+      items.sort(function(a,b){ return (new Date(b.f||0))-(new Date(a.f||0)); });
+      if(!items.length){ box.innerHTML='<div class="card center muted">Sin trabajos de '+esc(nombre)+' en el período.</div>'; return; }
+      var nOt=ots.length, nDx=desc.length;
+      var trs=items.map(function(it){ var c=it.cli||{}; var nom=((c.nombre||'')+' '+(c.apellido||'')).trim()||('Cliente '+(c.numero_cliente||''));
+        var cliCell=c.id?('<span class="rkd-cli" data-cli="'+c.id+'" style="color:#2563eb;cursor:pointer">'+esc(nom)+'</span>'):esc(nom);
+        var tcell=(it.cat==='OT'&&it.numero)?('<span class="rkd-ot" data-id="'+it.id+'" style="color:#2563eb;cursor:pointer">'+esc(it.kind)+' · N° '+esc(it.numero)+'</span>'):esc(it.kind);
+        return '<tr style="border-top:1px solid var(--bord)">'
+          +'<td style="padding:6px 4px;white-space:nowrap">'+esc(fmtFecha(it.f))+'</td>'
+          +'<td style="padding:6px 4px">'+tcell+'</td>'
+          +'<td style="padding:6px 4px">'+cliCell+'</td>'
+          +'<td style="padding:6px 4px">'+esc(c.barrio||'—')+'</td>'
+          +'<td style="padding:6px 4px">'+pill(it.estado)+'</td>'
+          +'<td style="padding:6px 4px;white-space:nowrap">'+it.extra+'</td></tr>'; }).join('');
+      box.innerHTML='<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div class="label" style="margin:0">🧾 Trabajos de '+esc(nombre)+' · '+items.length+' <span class="muted" style="font-weight:400;font-size:12px">('+nOt+' OTs · '+nDx+' cortes/bajas)</span></div><div style="display:flex;gap:6px"><button class="btn btn-2 btn-sm" id="rkd-csv">⬇️ Excel</button><button class="btn btn-2 btn-sm" id="rkd-close">✕ Cerrar</button></div></div>'
+        +'<div style="overflow:auto;margin-top:8px"><table style="width:100%;font-size:13px;border-collapse:collapse"><thead><tr style="text-align:left;color:#64748b"><th style="padding:6px 4px">Fecha</th><th style="padding:6px 4px">Trabajo</th><th style="padding:6px 4px">Cliente</th><th style="padding:6px 4px">Barrio</th><th style="padding:6px 4px">Estado</th><th style="padding:6px 4px">Detalle</th></tr></thead><tbody>'+trs+'</tbody></table></div></div>';
+      var cl=document.getElementById('rkd-close'); if(cl) cl.addEventListener('click',function(){ window._rkSel=null; box.innerHTML=''; });
+      var cx=document.getElementById('rkd-csv'); if(cx) cx.addEventListener('click',function(){
+        var rows=[['Fecha','Trabajo','N°','Cliente','N° cliente','Barrio','Estado','Detalle']];
+        items.forEach(function(it){ var c=it.cli||{}; rows.push([fmtFecha(it.f),it.kind,it.numero||'',((c.nombre||'')+' '+(c.apellido||'')).trim(),c.numero_cliente||'',c.barrio||'',it.estado||'',(it.extra||'').replace(/<[^>]*>/g,'')]); });
+        _csvDownload('trabajos_'+String(nombre).replace(/[^a-z0-9]+/gi,'_')+'_'+rk.desde.substring(0,10), rows); toast('CSV exportado ('+items.length+' filas)');
+      });
+      Array.prototype.forEach.call(box.querySelectorAll('.rkd-cli'),function(el){ el.addEventListener('click',function(){ var id=el.getAttribute('data-cli'); if(id&&typeof fichaCliente==='function') fichaCliente(id); }); });
+      Array.prototype.forEach.call(box.querySelectorAll('.rkd-ot'),function(el){ el.addEventListener('click',function(){ var id=el.getAttribute('data-id'); if(id&&typeof detalleOT==='function') detalleOT(id); }); });
+    }).catch(function(){ box.innerHTML='<div class="card center" style="color:var(--rojo)">No se pudo cargar el detalle.</div>'; });
   }
 
   // ══════════ 🔧 A SOLUCIONAR ══════════ (OTs no realizadas que SÍ se pueden hacer — recuperables)
