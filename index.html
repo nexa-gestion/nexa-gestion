@@ -4519,9 +4519,12 @@
       // gráfico apilado día a día
       var dias=Object.keys(byDia).sort();
       var labels=dias.map(function(x){ return x.slice(8,10)+'/'+x.slice(5,7); });
-      var datasets=tipos.map(function(t){ var inf=_opTipoInfo(t); return { label:inf[1], data:dias.map(function(dd){ return byDia[dd][t]||0; }), backgroundColor:inf[2], borderRadius:3 }; });
+      var datasets=tipos.map(function(t){ var inf=_opTipoInfo(t); return { label:inf[1], data:dias.map(function(dd){ return byDia[dd][t]||0; }), backgroundColor:inf[2], maxBarThickness:46, categoryPercentage:0.6, barPercentage:0.9 }; });
       ensureChartJs(function(){ var cv=document.getElementById('op-canvas'); if(!cv) return; if(window._opChart){ try{window._opChart.destroy();}catch(e){} }
-        window._opChart=new Chart(cv.getContext('2d'),{ type:'bar', data:{labels:labels,datasets:datasets}, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{position:'bottom'}, tooltip:{mode:'index',intersect:false} }, scales:{ x:{stacked:true}, y:{stacked:true,beginAtZero:true,ticks:{precision:0}} } } });
+        window._opChart=new Chart(cv.getContext('2d'),{ type:'bar', data:{labels:labels,datasets:datasets}, options:{ responsive:true, maintainAspectRatio:false,
+          plugins:{ legend:{position:'bottom',labels:{boxWidth:12,boxHeight:12,usePointStyle:true,pointStyle:'rectRounded',padding:14}},
+            tooltip:{mode:'index',intersect:false,callbacks:{footer:function(items){ var s=0; items.forEach(function(i){s+=i.parsed.y||0;}); return 'Total: '+s; }}} },
+          scales:{ x:{stacked:true,grid:{display:false},ticks:{maxRotation:0,autoSkipPadding:12}}, y:{stacked:true,beginAtZero:true,ticks:{precision:0},grid:{color:'#f1f5f9'},border:{display:false}} } } });
       });
       // tabla tipo × cuadrilla
       var rows=Object.keys(byCuad).map(function(k){return byCuad[k];}).sort(function(a,b){return b.total-a.total;});
