@@ -256,7 +256,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.45';
+  var VER='v4.46';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -3421,7 +3421,7 @@
   }
 
   // ===== INFORMES (rendimiento operativo + consumo de materiales + mano de obra, entre fechas y por cuadrilla) =====
-  var infState={ tab:'rendimiento', desde:null, hasta:null, cuad:'' };
+  var infState={ tab:'rendimiento', desde:null, hasta:null, cuad:'', opMode:'hecho' };
   var _infExp=null;   // {name, data:[[fila],...]} del reporte actual, para exportar a CSV
   function _csvCell(v){ v=String(v==null?'':v); return /[",;\n]/.test(v)?('"'+v.replace(/"/g,'""')+'"'):v; }
   function _csvDownload(name, rows){
@@ -4384,7 +4384,7 @@
       +'<select id="inf-cuad" style="width:auto">'+cuadOpts+'</select>'
       +'<button class="btn btn-2" id="inf-mes">Este mes</button><button class="btn btn-2" id="inf-hoy">Hoy</button>'
       +'<button class="btn btn-pri" id="inf-go">Actualizar</button></div>'
-      +'<div class="toolbar" style="justify-content:space-between;flex-wrap:wrap"><div id="inf-tabs" style="display:flex;gap:8px;flex-wrap:wrap">'+['altas|🏠 Altas del mes','rendimiento|📊 Rendimiento','materiales|🔧 Consumo de materiales','manoobra|📋 Mano de obra'].map(function(t){var p=t.split('|');return '<button class="btn '+(infState.tab===p[0]?'btn-pri':'btn-2')+'" data-tab="'+p[0]+'">'+p[1]+'</button>';}).join('')+'</div>'
+      +'<div class="toolbar" style="justify-content:space-between;flex-wrap:wrap"><div id="inf-tabs" style="display:flex;gap:8px;flex-wrap:wrap">'+['altas|🏠 Altas del mes','rendimiento|📊 Rendimiento','operacion|🛠️ Operación','materiales|🔧 Consumo de materiales','manoobra|📋 Mano de obra'].map(function(t){var p=t.split('|');return '<button class="btn '+(infState.tab===p[0]?'btn-pri':'btn-2')+'" data-tab="'+p[0]+'">'+p[1]+'</button>';}).join('')+'</div>'
       +'<div style="display:flex;gap:8px"><button class="btn btn-2" id="inf-csv">⬇️ Excel (CSV)</button><button class="btn btn-2" id="inf-print">🖨️ Imprimir / PDF</button></div></div>'
       +'<div id="inf-cont"></div>';
     function leer(){ infState.desde=document.getElementById('inf-desde').value; infState.hasta=document.getElementById('inf-hasta').value; infState.cuad=document.getElementById('inf-cuad').value; }
@@ -4398,7 +4398,9 @@
   }
   function infRender(){
     var cont=document.getElementById('inf-cont'); if(!cont) return; _infExp=null; cont.innerHTML='<div class="center"><div class="spin"></div></div>';
+    if(window._opChart&&infState.tab!=='operacion'){ try{window._opChart.destroy();}catch(e){} window._opChart=null; }
     if(infState.tab==='altas') return infAltas(cont);
+    if(infState.tab==='operacion') return infOperacion(cont);
     if(infState.tab==='materiales') return infMateriales(cont);
     if(infState.tab==='manoobra') return infManoObra(cont);
     return infRendimiento(cont);
@@ -4460,6 +4462,77 @@
       var cols=[{k:'mo',t:'Mano de obra',sort:function(r){return r.nombre;},r:function(r){return '<b>'+esc(r.nombre)+'</b>';}},{k:'cant',t:'Cantidad',sort:function(r){return r.cant;},r:function(r){return '<b>'+(r.cant%1?r.cant.toFixed(2):r.cant)+'</b>';}}];
       cont.innerHTML='<div id="inf-mo-t"></div>'; gridRender(document.getElementById('inf-mo-t'),cols,rows,{key:'inf-mo',note:rows.length+' conceptos · '+_infPeriodo()});
       _infExp={ name:'mano_obra_'+infState.desde+'_a_'+infState.hasta, data:[['Mano de obra','Cantidad']].concat(rows.map(function(r){return [r.nombre,(r.cant%1?r.cant.toFixed(2):r.cant)];})) };
+    });
+  }
+
+  // ── OPERACIÓN: trabajos por TIPO, entre fechas, con evolución día a día (incluye retiros) ──
+  // Dos modos: 'hecho' = cuenta OTs finalizadas por su fecha de cierre real (fin_tec_at);
+  //            'generado' = cuenta OTs por la fecha en que se generaron (demanda que entró).
+  var OP_TIPO_LBL={
+    INSTALACION:['🏠','Instalaciones','#1B3B8B'], REPARACION:['🔧','Reparaciones','#dc2626'],
+    RETIRO_EQUIPOS:['📦','Retiros de equipo','#64748b'], CAMBIO_PLAN:['🔀','Cambios de plan','#7c3aed'],
+    MANTENIMIENTO:['🛠️','Mantenimientos','#0891b2'], RECONEXION:['🔌','Reconexiones','#16a34a'],
+    CAMBIO_DOMICILIO:['🚚','Cambios de domicilio','#d97706'], OTRO:['•','Otros','#94a3b8']
+  };
+  var OP_ORDEN=['INSTALACION','REPARACION','RETIRO_EQUIPOS','CAMBIO_PLAN','MANTENIMIENTO','RECONEXION','CAMBIO_DOMICILIO','OTRO'];
+  function _opTipoInfo(t){ return OP_TIPO_LBL[t]||['•',(t||'(sin tipo)'),'#94a3b8']; }
+  // día calendario en hora Argentina (UTC-3) a partir de un timestamptz
+  function _diaAR(iso){ if(!iso) return null; var d=new Date(new Date(iso).getTime()-3*3600000); if(isNaN(d)) return null; return d.getUTCFullYear()+'-'+('0'+(d.getUTCMonth()+1)).slice(-2)+'-'+('0'+d.getUTCDate()).slice(-2); }
+  function infOperacion(cont){
+    var modo=(infState.opMode==='generado')?'generado':'hecho';
+    var cuad=infState.cuad?('&cuadrilla_id=eq.'+infState.cuad):'';
+    var sel='select=tipo,estado,cuadrilla_id,created_at,fin_tec_at,cuadrillas(nombre)&area=eq.INTERNET';
+    var q=(modo==='hecho')
+      ? 'ordenes_trabajo?'+sel+'&estado=in.(FINALIZADA,CERRADA_TECNICO)&fin_tec_at=gte.'+infState.desde+'&fin_tec_at=lte.'+infState.hasta+'T23:59:59'+cuad
+      : 'ordenes_trabajo?'+sel+'&created_at=gte.'+infState.desde+'&created_at=lte.'+infState.hasta+'T23:59:59'+cuad;
+    var toggle='<div class="toolbar" style="margin:0 0 12px;gap:6px;align-items:center;flex-wrap:wrap">'
+      +'<span class="muted" style="font-size:12px">Contar por:</span>'
+      +'<button class="btn '+(modo==='hecho'?'btn-pri':'btn-2')+'" data-opm="hecho">✅ Trabajo hecho</button>'
+      +'<button class="btn '+(modo==='generado'?'btn-pri':'btn-2')+'" data-opm="generado">🆕 Generado</button>'
+      +'<span class="muted" style="font-size:12px">'+(modo==='hecho'?'OTs finalizadas, por su fecha de cierre real':'OTs por la fecha en que se generaron (demanda que entró)')+'</span></div>';
+    function wireToggle(){ Array.prototype.forEach.call(cont.querySelectorAll('[data-opm]'),function(b){ b.addEventListener('click',function(){ infState.opMode=b.getAttribute('data-opm'); infRender(); }); }); }
+    sbGetAll(q).then(function(d){
+      d=Array.isArray(d)?d:[];
+      var byT={}, byDia={}, byCuad={}, pres={}, total=0;
+      d.forEach(function(o){
+        var t=o.tipo||'OTRO'; total++; byT[t]=(byT[t]||0)+1; pres[t]=1;
+        var f=(modo==='hecho')?o.fin_tec_at:o.created_at, dia=_diaAR(f);
+        if(dia){ var dd=byDia[dia]||(byDia[dia]={}); dd[t]=(dd[t]||0)+1; }
+        var ck=o.cuadrilla_id||0, cn=(o.cuadrillas&&o.cuadrillas.nombre)||'(sin asignar)';
+        var cc=byCuad[ck]||(byCuad[ck]={nombre:cn,total:0}); cc[t]=(cc[t]||0)+1; cc.total++;
+      });
+      var tipos=OP_ORDEN.filter(function(t){return pres[t];});
+      Object.keys(pres).forEach(function(t){ if(tipos.indexOf(t)<0) tipos.push(t); });
+      if(!total){
+        if(window._opChart){ try{window._opChart.destroy();}catch(e){} window._opChart=null; }
+        cont.innerHTML=toggle+'<div class="center" style="padding:30px;color:#94a3b8">No hay trabajos '+(modo==='hecho'?'cerrados':'generados')+' en ese período'+(infState.cuad?' para esa cuadrilla':'')+'.</div>';
+        wireToggle(); _infExp=null; return;
+      }
+      var h=toggle;
+      h+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">'
+        +_infKpi(total,(modo==='hecho'?'Trabajos hechos':'OTs generadas'),'#0891b2')
+        +tipos.map(function(t){ var inf=_opTipoInfo(t); return _infKpi(byT[t]||0, inf[0]+' '+inf[1], inf[2]); }).join('')
+        +'</div>';
+      h+='<div class="card" style="margin-bottom:14px"><div class="label">📅 Día a día — '+(modo==='hecho'?'trabajo hecho':'OTs generadas')+' <span class="muted" style="font-weight:400;font-size:12px">· apilado por tipo</span></div><div style="position:relative;height:320px"><canvas id="op-canvas"></canvas></div></div>';
+      h+='<div id="op-tabla"></div>';
+      cont.innerHTML=h; wireToggle();
+      // gráfico apilado día a día
+      var dias=Object.keys(byDia).sort();
+      var labels=dias.map(function(x){ return x.slice(8,10)+'/'+x.slice(5,7); });
+      var datasets=tipos.map(function(t){ var inf=_opTipoInfo(t); return { label:inf[1], data:dias.map(function(dd){ return byDia[dd][t]||0; }), backgroundColor:inf[2], borderRadius:3 }; });
+      ensureChartJs(function(){ var cv=document.getElementById('op-canvas'); if(!cv) return; if(window._opChart){ try{window._opChart.destroy();}catch(e){} }
+        window._opChart=new Chart(cv.getContext('2d'),{ type:'bar', data:{labels:labels,datasets:datasets}, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{position:'bottom'}, tooltip:{mode:'index',intersect:false} }, scales:{ x:{stacked:true}, y:{stacked:true,beginAtZero:true,ticks:{precision:0}} } } });
+      });
+      // tabla tipo × cuadrilla
+      var rows=Object.keys(byCuad).map(function(k){return byCuad[k];}).sort(function(a,b){return b.total-a.total;});
+      var cols=[{k:'cuad',t:'Cuadrilla',sort:function(r){return r.nombre;},r:function(r){return '<b>'+esc(r.nombre)+'</b>';}}];
+      tipos.forEach(function(t){ var inf=_opTipoInfo(t); cols.push({ k:t, t:inf[0]+' '+inf[1], sort:(function(tt){return function(r){return r[tt]||0;};})(t), r:(function(tt){return function(r){return r[tt]||0;};})(t) }); });
+      cols.push({k:'total',t:'Total',sort:function(r){return r.total;},r:function(r){return '<b>'+r.total+'</b>';}});
+      gridRender(document.getElementById('op-tabla'),cols,rows,{key:'inf-op',note:rows.length+' cuadrillas · '+_infPeriodo()+' · '+(modo==='hecho'?'trabajo hecho':'generado')});
+      _infExp={ name:'operacion_'+infState.desde+'_a_'+infState.hasta,
+        data:[['Cuadrilla'].concat(tipos.map(function(t){return _opTipoInfo(t)[1];})).concat(['Total'])]
+          .concat(rows.map(function(r){ return [r.nombre].concat(tipos.map(function(t){return r[t]||0;})).concat([r.total]); }))
+          .concat([['TOTAL'].concat(tipos.map(function(t){return byT[t]||0;})).concat([total])]) };
     });
   }
 
