@@ -257,7 +257,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.51';
+  var VER='v4.52';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -1305,11 +1305,20 @@
   function vOperacion(){
     view.innerHTML =
       '<h1>📊 Operación</h1><p class="sub">Números de la red: clientes, facturación y conexiones por tecnología. <span class="muted">Tocá una parte de las barras para ver la lista.</span></p>'
-      +'<div style="margin:-2px 0 12px"><button class="btn btn-2 btn-sm" id="op-refresh" title="Volver a contar las conexiones">🔄 Actualizar números</button></div>'
+      +'<div class="toolbar">'
+      +'<button class="btn btn-pri" id="op-sync" title="Traer estado/deuda/conexiones de ISPcube ahora (tarda ~1 min) y recontar">🔄 Actualizar de ISPcube</button>'
+      +'<button class="btn btn-2" id="op-brain" title="Actualizar deuda y estado de Zona Sur desde un Excel exportado de ISPBrain (Brain no tiene API: se carga por archivo)">📂 Importar de Brain (Excel)</button>'
+      +'<input type="file" id="op-brain-file" accept=".xlsx,.xls" style="display:none">'
+      +'<button class="btn btn-2" id="op-recount" title="Volver a contar sin traer de ISPcube (rápido)">🧮 Recontar</button>'
+      +'</div>'
+      +'<div id="cl-syncinfo" class="muted" style="font-size:12px;margin:-4px 0 12px;min-height:16px"></div>'
       +'<div id="cl-stats" style="margin-bottom:14px"></div>'
       +'<div id="cl-cxlista" style="display:none;margin-bottom:14px"></div>';
-    var _r=document.getElementById('op-refresh'); if(_r) _r.addEventListener('click',function(){ _clStats=null; cargarStatsCl(); });
-    cargarStatsCl();
+    document.getElementById('op-sync').addEventListener('click',function(){ pedirSyncISP(this,function(){ _clStats=null; cargarStatsCl(); cargarSyncInfo(); }); });
+    var _ob=document.getElementById('op-brain'), _obf=document.getElementById('op-brain-file');
+    if(_ob&&_obf){ _ob.addEventListener('click',function(){ _obf.click(); }); _obf.addEventListener('change',function(){ if(this.files&&this.files[0]) importarBrainExport(this.files[0]); this.value=''; }); }
+    document.getElementById('op-recount').addEventListener('click',function(){ _clStats=null; cargarStatsCl(); toast('Números recontados ✓'); });
+    cargarSyncInfo(); cargarStatsCl();
   }
   function leerFiltrosCl(){
     clState.q=document.getElementById('cl-q').value.trim();
