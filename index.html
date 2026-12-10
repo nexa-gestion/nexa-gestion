@@ -237,6 +237,7 @@
       <div class="sec">Stock</div>
       <a data-v="deposito">📦 Depósito / Stock</a>
       <div class="sec">Informes</div>
+      <a data-v="operacion">📊 Operación (conexiones)</a>
       <a data-v="informes">📈 Informes</a>
       <a data-v="ranking" id="nav-ranking" style="display:none">📊 Informes de cuadrillas</a>
       <a data-v="gerencial" id="nav-gerencial" style="display:none">📊 Gerencial</a>
@@ -256,7 +257,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.50';
+  var VER='v4.51';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -481,7 +482,7 @@
   // Drawer del menú en celular (hamburguesa + fondo)
   function _sideToggle(open){ var s=document.getElementById('side'), bd=document.getElementById('side-bd'); if(!s)return; var w=(open==null)?!s.classList.contains('open'):open; s.classList.toggle('open',w); if(bd)bd.classList.toggle('open',w); }
   (function(){ var h=document.getElementById('mham'), bd=document.getElementById('side-bd'); if(h)h.addEventListener('click',function(){ _sideToggle(); }); if(bd)bd.addEventListener('click',function(){ _sideToggle(false); }); })();
-  function ir(v){ ({dashboard:vDashboard,clientes:vClientes,solicitudes:vSolicitudes,links:vLinks,ordenes:vOrdenes,asignar:vAsignar,agenda:vAgenda,mapadia:vMapaDia,cerrarot:vCerrarOT,validacion:vValidacion,deposito:vDeposito,'cuadrillas-adm':vCuadrillas,manoobra:vTiposTrabajo,cuentastv:vCuentasTV,desconexiones:vDesconexiones,bajas:vBajas,cobranza:vCobranza,ispcargar:vIspCargar,tickets:vTickets,precios:vPrecios,cobertura:vCobertura,ocupacion:vOcupacion,expansion:vExpansion,usuarios:vUsuarios,vendedores:vVendedores,comisiones:vComisiones,actividad:vActividad,informes:vInformes,gerencial:vGerencial,ranking:vRanking,rechazos:vRechazos,solrechazadas:vSolRechazadas,recuperables:vRecuperables,servicios:vServicios,telemetria:vTelemetria,config:vConfig}[v]||vDashboard)(); }
+  function ir(v){ ({dashboard:vDashboard,clientes:vClientes,operacion:vOperacion,solicitudes:vSolicitudes,links:vLinks,ordenes:vOrdenes,asignar:vAsignar,agenda:vAgenda,mapadia:vMapaDia,cerrarot:vCerrarOT,validacion:vValidacion,deposito:vDeposito,'cuadrillas-adm':vCuadrillas,manoobra:vTiposTrabajo,cuentastv:vCuentasTV,desconexiones:vDesconexiones,bajas:vBajas,cobranza:vCobranza,ispcargar:vIspCargar,tickets:vTickets,precios:vPrecios,cobertura:vCobertura,ocupacion:vOcupacion,expansion:vExpansion,usuarios:vUsuarios,vendedores:vVendedores,comisiones:vComisiones,actividad:vActividad,informes:vInformes,gerencial:vGerencial,ranking:vRanking,rechazos:vRechazos,solrechazadas:vSolRechazadas,recuperables:vRecuperables,servicios:vServicios,telemetria:vTelemetria,config:vConfig}[v]||vDashboard)(); }
   function setNav(v){ Array.prototype.forEach.call(document.querySelectorAll('#nav a'),function(x){ x.classList.toggle('on', x.getAttribute('data-v')===v); }); }
   function navTo(v){ setNav(v); ir(v); }
   function refrescarOT(){ var on=document.querySelector('#nav a.on'); var v=on?on.getAttribute('data-v'):''; if(v==='validacion'){ vValidacion(); } else if(v==='cerrarot'){ if(typeof cargarCerrarOT==='function') cargarCerrarOT(); } else if(typeof cargarOT==='function'&&document.getElementById('ot-tabla')){ cargarOT(); } }
@@ -1272,9 +1273,7 @@
   }
   function vClientes(){
     view.innerHTML =
-      '<h1>Clientes</h1><p class="sub">Base completa de Nexa.</p>'
-      +'<div id="cl-stats" style="margin-bottom:14px"></div>'
-      +'<div id="cl-cxlista" style="display:none;margin-bottom:14px"></div>'
+      '<h1>Clientes</h1><p class="sub">Base completa de Nexa. <span class="muted">Los números de la operación (facturando, conexiones, barras) están en <a href="#" id="cl-goop" style="color:#2563eb;font-weight:600">📊 Operación</a>.</span></p>'
       +'<div class="toolbar">'
       +'<input id="cl-q" placeholder="Buscar nombre, DNI, N° cliente, ISP, precinto, caja, teléfono…" value="'+esc(clState.q)+'" style="min-width:260px">'
       +'<select id="cl-estado"><option value="">Todos los estados</option>'+opt(['activo','bloqueado','baja','suspendido','moroso','prospecto','eliminado'],clState.estado)+'</select>'
@@ -1299,7 +1298,18 @@
     var _ib=document.getElementById('cl-impbrain'), _ibf=document.getElementById('cl-impbrain-file');
     if(_ib&&_ibf){ _ib.addEventListener('click',function(){ _ibf.click(); }); _ibf.addEventListener('change',function(){ if(this.files&&this.files[0]) importarBrainExport(this.files[0]); this.value=''; }); }
     document.getElementById('cl-export').addEventListener('click',function(){ leerFiltrosCl(); _clExport(this); });
-    cargarStatsCl(); cargarClientes(); cargarSyncInfo();
+    var _gop=document.getElementById('cl-goop'); if(_gop) _gop.addEventListener('click',function(e){ e.preventDefault(); navTo('operacion'); });
+    cargarClientes(); cargarSyncInfo();
+  }
+  // 📊 Operación: KPIs + barras de conexiones (movido desde Clientes para dejar esa pantalla limpia)
+  function vOperacion(){
+    view.innerHTML =
+      '<h1>📊 Operación</h1><p class="sub">Números de la red: clientes, facturación y conexiones por tecnología. <span class="muted">Tocá una parte de las barras para ver la lista.</span></p>'
+      +'<div style="margin:-2px 0 12px"><button class="btn btn-2 btn-sm" id="op-refresh" title="Volver a contar las conexiones">🔄 Actualizar números</button></div>'
+      +'<div id="cl-stats" style="margin-bottom:14px"></div>'
+      +'<div id="cl-cxlista" style="display:none;margin-bottom:14px"></div>';
+    var _r=document.getElementById('op-refresh'); if(_r) _r.addEventListener('click',function(){ _clStats=null; cargarStatsCl(); });
+    cargarStatsCl();
   }
   function leerFiltrosCl(){
     clState.q=document.getElementById('cl-q').value.trim();
