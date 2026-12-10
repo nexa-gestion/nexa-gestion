@@ -257,7 +257,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.52';
+  var VER='v4.53';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -1311,14 +1311,24 @@
       +'<input type="file" id="op-brain-file" accept=".xlsx,.xls" style="display:none">'
       +'<button class="btn btn-2" id="op-recount" title="Volver a contar sin traer de ISPcube (rápido)">🧮 Recontar</button>'
       +'</div>'
-      +'<div id="cl-syncinfo" class="muted" style="font-size:12px;margin:-4px 0 12px;min-height:16px"></div>'
+      +'<div id="cl-syncinfo" class="muted" style="font-size:12px;margin:-4px 0 4px;min-height:16px"></div>'
+      +'<div id="op-braininfo" class="muted" style="font-size:12px;margin:0 0 12px;min-height:16px"></div>'
       +'<div id="cl-stats" style="margin-bottom:14px"></div>'
       +'<div id="cl-cxlista" style="display:none;margin-bottom:14px"></div>';
     document.getElementById('op-sync').addEventListener('click',function(){ pedirSyncISP(this,function(){ _clStats=null; cargarStatsCl(); cargarSyncInfo(); }); });
     var _ob=document.getElementById('op-brain'), _obf=document.getElementById('op-brain-file');
     if(_ob&&_obf){ _ob.addEventListener('click',function(){ _obf.click(); }); _obf.addEventListener('change',function(){ if(this.files&&this.files[0]) importarBrainExport(this.files[0]); this.value=''; }); }
     document.getElementById('op-recount').addEventListener('click',function(){ _clStats=null; cargarStatsCl(); toast('Números recontados ✓'); });
-    cargarSyncInfo(); cargarStatsCl();
+    cargarSyncInfo(); cargarBrainInfo(); cargarStatsCl();
+  }
+  // Muestra cuándo fue la última importación del Excel de Brain (Zona Sur)
+  function cargarBrainInfo(){
+    var el=document.getElementById('op-braininfo'); if(!el) return;
+    sbGet('config_comercial?id=eq.1&select=brain_import_at,brain_import_n').then(function(d){
+      var r=Array.isArray(d)&&d[0];
+      if(r&&r.brain_import_at){ el.innerHTML='🟦 Brain (Zona Sur): última importación hace '+_syncHumano(new Date()-new Date(r.brain_import_at))+' <span style="opacity:.7">('+(r.brain_import_n||0)+' clientes · se carga a mano por Excel)</span>'; }
+      else { el.innerHTML='🟦 Brain (Zona Sur): <span style="opacity:.7">todavía sin importación registrada · se carga a mano por Excel</span>'; }
+    }).catch(function(){ el.textContent=''; });
   }
   function leerFiltrosCl(){
     clState.q=document.getElementById('cl-q').value.trim();
@@ -3055,6 +3065,8 @@
     if(s.indexOf(',')>=0&&s.indexOf('.')>=0) s=s.replace(/\./g,'').replace(',','.');
     else if(s.indexOf(',')>=0) s=s.replace(',','.');
     return parseFloat(s)||0; }
+  // Graba la marca de "última importación de Brain" en config_comercial (best-effort, no bloquea).
+  function _brainMarca(n){ try{ sbPatch('config_comercial?id=eq.1',{brain_import_at:new Date().toISOString(),brain_import_n:(Number(n)||0)}).catch(function(){}); }catch(e){} }
   // Importa un Excel exportado de ISPBrain y actualiza deuda_antigua + estado de los clientes Zona Sur.
   // Cruza por codigo_ispbrain = columna "Id" del export. Corre en el navegador de Gastón.
   function importarBrainExport(file){
@@ -3086,10 +3098,10 @@
               if(est!==c.estado){ upd.estado=est; ne++; }
               if(Object.keys(upd).length){ n++; jobs.push(sbPatch('clientes?id=eq.'+c.id,upd)); }
             });
-            if(!jobs.length){ msg('✅ Todo ya estaba al día — nada para actualizar.'); return; }
+            if(!jobs.length){ _brainMarca(0); if(typeof cargarBrainInfo==='function')cargarBrainInfo(); msg('✅ Todo ya estaba al día — nada para actualizar.'); return; }
             msg('💾 Actualizando '+n+' clientes ('+nd+' deuda · '+ne+' estado)…');
             var i=0; (function run(){
-              if(i>=jobs.length){ msg('✅ Importado desde Brain: '+n+' clientes actualizados ('+nd+' deuda anterior · '+ne+' estado).'); if(typeof cargarClientes==='function') cargarClientes(); return; }
+              if(i>=jobs.length){ _brainMarca(n); if(typeof cargarBrainInfo==='function')cargarBrainInfo(); msg('✅ Importado desde Brain: '+n+' clientes actualizados ('+nd+' deuda anterior · '+ne+' estado).'); if(typeof cargarClientes==='function') cargarClientes(); return; }
               jobs[i++].then(run).catch(run);
             })();
           }).catch(function(){ msg('No pude leer los clientes de Nexa.'); });
