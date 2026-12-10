@@ -362,7 +362,7 @@
 
     // ── 7) ¿Cómo nos conociste? (solo en link general; con vendedor el alta ya queda atribuida a él) ──
     if(!VENDEDOR){
-      var CNC=['Instagram','Facebook','Otra red social','Vendedor de calle','Familiar / Conocido','Fui cliente antes','Otro'];
+      var CNC=['Instagram','Facebook','Otra red social','Vendedor de calle','Vecino','Familiar / Conocido','Fui cliente antes','Otro'];
       h += '<div class="card"><div class="label">¿Cómo nos conociste? <span class="req">*</span></div>';
       h += '<select id="cnc"><option value="">— Elegí una opción —</option>'+CNC.map(function(o){ return '<option value="'+esc(o)+'"'+(f.cnc===o?' selected':'')+'>'+esc(o)+'</option>'; }).join('')+'</select>';
       h += '</div>';

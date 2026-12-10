@@ -256,7 +256,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.46';
+  var VER='v4.47';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -1529,7 +1529,7 @@
       sbGet('desconexiones?cliente_id=eq.'+cliId+'&select=id,estado,origen,intentos_count,intentos_obs,nap_intentos_count,nap_intentos_obs,parte_pendiente,gestion_obs,compromiso_obs,obs_tecnico,recupero_equipo,nap_cortada,corte_at,created_at,updated_at,cuadrillas(nombre)&order=created_at.desc&limit=50').catch(function(){return [];}),
       sbGet('usuarios?select=id,nombre&limit=100').catch(function(){return [];}),
       sbGet('desconexion_intentos?cliente_id=eq.'+cliId+'&select=id,tipo,resultado,obs,creado_por,cuadrilla_id,canal,created_at,lat,lng,dist_m&order=created_at.desc&limit=100').catch(function(){return [];}),
-      sbGet('solicitudes_alta?cliente_id=eq.'+cliId+'&select=created_at,estado,tipo_solicitud,vendedor_id,origen&order=created_at.asc&limit=20').catch(function(){return [];})
+      sbGet('solicitudes_alta?cliente_id=eq.'+cliId+'&select=created_at,estado,tipo_solicitud,vendedor_id,origen,como_nos_conocio&order=created_at.asc&limit=20').catch(function(){return [];})
     ]).then(function(r){
       var d=Array.isArray(r[0])?r[0]:[], inter=Array.isArray(r[1])?r[1]:[], dxs=Array.isArray(r[2])?r[2]:[], dxInt=Array.isArray(r[4])?r[4]:[], solis=Array.isArray(r[5])?r[5]:[];
       var umap={}; (Array.isArray(r[3])?r[3]:[]).forEach(function(u){ umap[u.id]=u.nombre; });
@@ -1541,7 +1541,7 @@
       var otPrim=otAsc[0], soli=solis[0];
       var _tz=function(ico,lab,val,sub){ return '<div style="flex:1;min-width:150px;background:#fff;border:1px solid var(--bord);border-radius:10px;padding:9px 12px"><div style="font-size:11px;color:#64748b;font-weight:700">'+ico+' '+lab+'</div><div style="font-size:14px;font-weight:700;color:#0f172a;margin-top:2px">'+val+'</div>'+(sub?'<div style="font-size:11px;color:#94a3b8">'+sub+'</div>':'')+'</div>'; };
       var tzCards=[];
-      tzCards.push(_tz('📥','Solicitud', soli?esc(fmtFecha(soli.created_at)):'—', soli?('hace '+_diasDesde(soli.created_at)+' días'+(soli.origen?(' · '+esc(soli.origen)):'')):'sin solicitud registrada'));
+      tzCards.push(_tz('📥','Solicitud', soli?esc(fmtFecha(soli.created_at)):'—', soli?('hace '+_diasDesde(soli.created_at)+' días'+(soli.origen?(' · '+esc(soli.origen)):'')+(soli.como_nos_conocio?(' · 📣 '+esc(soli.como_nos_conocio)):'')):'sin solicitud registrada'));
       tzCards.push(_tz('📅','Alta', (cli&&cli.fecha_alta)?esc(fmtFecha(cli.fecha_alta)):'—', (cli&&cli.fecha_alta)?('hace '+_diasDesde(cli.fecha_alta)+' días'):'—'));
       tzCards.push(_tz('🛠️','1ª OT generada', otPrim?(esc(fmtFecha(otPrim.created_at))+' <span class="muted" style="font-weight:400">'+esc(otPrim.created_at?_hhmm(new Date(otPrim.created_at)):'')+'</span>'):'—', otPrim?('N° '+esc(otPrim.numero)+' · '+esc(otPrim.tipo||'')+(otPrim.created_by?(' · 👤 '+esc(_uname(otPrim.created_by))):'')):'—'));
       // 4ª tarjeta: resultado/finalización de esa 1ª OT (cuándo se hizo + cuánto tardó desde que se generó)
@@ -1980,7 +1980,7 @@
       +'<div><label class="l">Depto/Casa</label>'+inp('depto',s.depto)+'</div>'
       +'<div><label class="l">Barrio</label>'+selFrom('barrio',REF.barrios.map(function(b){return b.nombre;}),s.barrio)+'</div>'
       +'<div><label class="l">Empresa</label>'+selFrom('empresa',REF.empresas.map(function(e){return e.nombre;}),s.empresa)+'</div>'
-      +'<div><label class="l">Canal <span style="color:var(--rojo)">*</span> <span class="muted">(¿cómo nos conoció?)</span></label>'+selFrom('canal',['Instagram','Facebook','Otra red social','Vendedor de calle','Familiar / Conocido','Fui cliente antes','Otro'],s.como_nos_conocio)+'</div>'
+      +'<div><label class="l">Canal <span style="color:var(--rojo)">*</span> <span class="muted">(¿cómo nos conoció?)</span></label>'+selFrom('canal',['Instagram','Facebook','Otra red social','Vendedor de calle','Vecino','Familiar / Conocido','Fui cliente antes','Otro'],s.como_nos_conocio)+'</div>'
       +'<div><label class="l">Tipo de pedido</label><select id="fs-tipo"><option value="alta"'+((s.tipo_solicitud||'alta')==='alta'?' selected':'')+'>🆕 Alta nueva (instalación)</option><option value="cambio_plan"'+(s.tipo_solicitud==='cambio_plan'?' selected':'')+'>🔄 Cambio de plan / velocidad</option><option value="cambio_titularidad"'+(s.tipo_solicitud==='cambio_titularidad'?' selected':'')+'>👤 Cambio de titularidad</option></select></div>'
       +'<div><label class="l">Plan '+(s.tipo_solicitud==='cambio_plan'?'<span class="muted">(destino)</span>':'')+'</label><select id="fs-plan">'+planOpts+'</select></div>'
       +'<div><label class="l">Extras</label><div style="display:flex;gap:14px;align-items:center;height:40px"><label style="font-weight:600"><input type="checkbox" id="fs-tv"'+(s.tv_online?' checked':'')+'> TV</label><label style="font-weight:600"><input type="checkbox" id="fs-fut"'+(s.pack_futbol?' checked':'')+'> Fútbol</label></div></div>'
@@ -4384,7 +4384,7 @@
       +'<select id="inf-cuad" style="width:auto">'+cuadOpts+'</select>'
       +'<button class="btn btn-2" id="inf-mes">Este mes</button><button class="btn btn-2" id="inf-hoy">Hoy</button>'
       +'<button class="btn btn-pri" id="inf-go">Actualizar</button></div>'
-      +'<div class="toolbar" style="justify-content:space-between;flex-wrap:wrap"><div id="inf-tabs" style="display:flex;gap:8px;flex-wrap:wrap">'+['altas|🏠 Altas del mes','rendimiento|📊 Rendimiento','operacion|🛠️ Operación','materiales|🔧 Consumo de materiales','manoobra|📋 Mano de obra'].map(function(t){var p=t.split('|');return '<button class="btn '+(infState.tab===p[0]?'btn-pri':'btn-2')+'" data-tab="'+p[0]+'">'+p[1]+'</button>';}).join('')+'</div>'
+      +'<div class="toolbar" style="justify-content:space-between;flex-wrap:wrap"><div id="inf-tabs" style="display:flex;gap:8px;flex-wrap:wrap">'+['altas|🏠 Altas del mes','estudio|📈 Estudio de ventas','rendimiento|📊 Rendimiento','operacion|🛠️ Operación','materiales|🔧 Consumo de materiales','manoobra|📋 Mano de obra'].map(function(t){var p=t.split('|');return '<button class="btn '+(infState.tab===p[0]?'btn-pri':'btn-2')+'" data-tab="'+p[0]+'">'+p[1]+'</button>';}).join('')+'</div>'
       +'<div style="display:flex;gap:8px"><button class="btn btn-2" id="inf-csv">⬇️ Excel (CSV)</button><button class="btn btn-2" id="inf-print">🖨️ Imprimir / PDF</button></div></div>'
       +'<div id="inf-cont"></div>';
     function leer(){ infState.desde=document.getElementById('inf-desde').value; infState.hasta=document.getElementById('inf-hasta').value; infState.cuad=document.getElementById('inf-cuad').value; }
@@ -4399,7 +4399,9 @@
   function infRender(){
     var cont=document.getElementById('inf-cont'); if(!cont) return; _infExp=null; cont.innerHTML='<div class="center"><div class="spin"></div></div>';
     if(window._opChart&&infState.tab!=='operacion'){ try{window._opChart.destroy();}catch(e){} window._opChart=null; }
+    if(window._estChart&&infState.tab!=='estudio'){ try{window._estChart.destroy();}catch(e){} window._estChart=null; }
     if(infState.tab==='altas') return infAltas(cont);
+    if(infState.tab==='estudio') return infEstudio(cont);
     if(infState.tab==='operacion') return infOperacion(cont);
     if(infState.tab==='materiales') return infMateriales(cont);
     if(infState.tab==='manoobra') return infManoObra(cont);
@@ -4537,6 +4539,81 @@
           .concat(rows.map(function(r){ return [r.nombre].concat(tipos.map(function(t){return r[t]||0;})).concat([r.total]); }))
           .concat([['TOTAL'].concat(tipos.map(function(t){return byT[t]||0;})).concat([total])]) };
     });
+  }
+
+  // ── ESTUDIO DE VENTAS / CANALES ("¿cómo nos conoció?") ──
+  var CNC_COL={ 'Instagram':'#E1306C','Facebook':'#1877F2','Otra red social':'#7c3aed','Vendedor de calle':'#0891b2','Vecino':'#16a34a','Familiar / Conocido':'#d97706','Fui cliente antes':'#0ea5e9','Otro':'#94a3b8','(sin dato)':'#cbd5e1' };
+  function _cncCol(c){ return CNC_COL[c]||'#94a3b8'; }
+  function infEstudio(cont){
+    var desde=infState.desde, hasta=infState.hasta;
+    var qSol='solicitudes_alta?select=id,created_at,como_nos_conocio,vendedor_id,cliente_id,tipo_solicitud,estado,clientes(estado,pago_detectado_at)&created_at=gte.'+desde+'&created_at=lte.'+hasta+'T23:59:59&order=created_at.asc';
+    Promise.all([
+      sbGetAll(qSol),
+      sbGetAll('ordenes_trabajo?tipo=eq.INSTALACION&estado=eq.FINALIZADA&solicitud_id=not.is.null&select=solicitud_id'),
+      sbGet('vendedores?select=id,nombre&limit=600').catch(function(){return [];})
+    ]).then(function(r){
+      var sols=Array.isArray(r[0])?r[0]:[], inst=Array.isArray(r[1])?r[1]:[], vends=Array.isArray(r[2])?r[2]:[];
+      // solo ALTAS (clientes nuevos): el estudio no cuenta cambios de plan ni de titularidad
+      sols=sols.filter(function(s){ return !s.tipo_solicitud || s.tipo_solicitud==='alta'; });
+      var instSet={}; inst.forEach(function(o){ instSet[o.solicitud_id]=true; });
+      var vmap={}; vends.forEach(function(v){ vmap[v.id]=v.nombre; });
+      if(!sols.length){ cont.innerHTML='<div class="center" style="padding:30px;color:#94a3b8">No hay solicitudes de alta en '+_infPeriodo()+'.</div>'; _infExp=null; return; }
+      var byCanal={}, byVend={}, tot={sol:0,inst:0,pag:0,canal:0};
+      sols.forEach(function(s){
+        var c=s.como_nos_conocio||'(sin dato)', cl=s.clientes||{};
+        var esInst=!!instSet[s.id], esPag=!!(cl.pago_detectado_at);
+        var bc=byCanal[c]||(byCanal[c]={canal:c,sol:0,inst:0,pag:0}); bc.sol++; if(esInst)bc.inst++; if(esPag)bc.pag++;
+        tot.sol++; if(esInst)tot.inst++; if(esPag)tot.pag++; if(s.como_nos_conocio)tot.canal++;
+        if(s.vendedor_id){ var vn=vmap[s.vendedor_id]||('Vendedor '+s.vendedor_id); var bv=byVend[s.vendedor_id]||(byVend[s.vendedor_id]={vend:vn,sol:0,inst:0,pag:0}); bv.sol++; if(esInst)bv.inst++; if(esPag)bv.pag++; }
+      });
+      var pct=function(a,b){ return b?Math.round(100*a/b):0; };
+      var h='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">'
+        +_infKpi(tot.sol,'Solicitudes (altas)','#1B3B8B')
+        +_infKpi(tot.inst+' · '+pct(tot.inst,tot.sol)+'%','Instaladas','#16a34a')
+        +_infKpi(tot.pag+' · '+pct(tot.pag,tot.sol)+'%','Pagando','#21C1C7')
+        +_infKpi(pct(tot.canal,tot.sol)+'%','Con dato de canal','#d97706')
+        +'</div>';
+      var sinDato=(byCanal['(sin dato)']?byCanal['(sin dato)'].sol:0);
+      if(sinDato>0){ h+='<div class="muted" style="font-size:12px;margin-bottom:10px">ℹ️ '+sinDato+' solicitud(es) sin «¿cómo nos conoció?» cargado (solicitudes viejas o sin completar). El canal se empezó a registrar en diciembre 2026.</div>'; }
+      h+='<div class="card" style="margin-bottom:14px"><div class="label">📣 De dónde vienen los clientes <span class="muted" style="font-weight:400;font-size:12px">· '+_infPeriodo()+'</span></div><div style="position:relative;height:300px"><canvas id="est-canvas"></canvas></div></div>';
+      h+='<div class="label" style="margin:6px 0">Por canal</div><div id="est-canal"></div>';
+      h+='<div class="label" style="margin:16px 0 6px">Por vendedor</div><div id="est-vend"></div>';
+      cont.innerHTML=h;
+      var canRows=Object.keys(byCanal).map(function(k){return byCanal[k];}).sort(function(a,b){return b.sol-a.sol;});
+      ensureChartJs(function(){ var cv=document.getElementById('est-canvas'); if(!cv) return; if(window._estChart){ try{window._estChart.destroy();}catch(e){} }
+        window._estChart=new Chart(cv.getContext('2d'),{ type:'doughnut',
+          data:{ labels:canRows.map(function(r){return r.canal;}), datasets:[{ data:canRows.map(function(r){return r.sol;}), backgroundColor:canRows.map(function(r){return _cncCol(r.canal);}), borderWidth:2, borderColor:'#fff' }] },
+          options:{ responsive:true, maintainAspectRatio:false, cutout:'58%',
+            plugins:{ legend:{position:'right',labels:{boxWidth:12,boxHeight:12,usePointStyle:true,pointStyle:'rectRounded',padding:12}},
+              tooltip:{callbacks:{label:function(it){ var v=it.parsed||0; return it.label+': '+v+' ('+pct(v,tot.sol)+'%)'; }}} } } });
+      });
+      var cCols=[
+        {k:'canal',t:'Canal',sort:function(r){return r.canal;},r:function(r){return '<span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:'+_cncCol(r.canal)+';margin-right:6px"></span>'+esc(r.canal);}},
+        {k:'sol',t:'Solicitudes',sort:function(r){return r.sol;},r:function(r){return '<b>'+r.sol+'</b>';}},
+        {k:'pctsol',t:'% del total',sort:function(r){return r.sol;},r:function(r){return pct(r.sol,tot.sol)+'%';}},
+        {k:'inst',t:'Instaladas',sort:function(r){return r.inst;},r:function(r){return r.inst;}},
+        {k:'conv',t:'% conversión',sort:function(r){return r.sol?r.inst/r.sol:0;},r:function(r){return pct(r.inst,r.sol)+'%';}},
+        {k:'pag',t:'Pagando',sort:function(r){return r.pag;},r:function(r){return r.pag;}}
+      ];
+      gridRender(document.getElementById('est-canal'),cCols,canRows,{key:'inf-est-c',note:canRows.length+' canales · '+_infPeriodo()});
+      var vRows=Object.keys(byVend).map(function(k){return byVend[k];}).sort(function(a,b){return b.sol-a.sol;});
+      if(!vRows.length){
+        document.getElementById('est-vend').innerHTML='<div class="muted" style="font-size:13px;padding:8px">Sin solicitudes atribuidas a vendedores en este período. (Se va a llenar cuando vuelvan a cargar con su link de vendedor.)</div>';
+      } else {
+        var vCols=[
+          {k:'vend',t:'Vendedor',sort:function(r){return r.vend;},r:function(r){return '<b>'+esc(r.vend)+'</b>';}},
+          {k:'sol',t:'Solicitudes',sort:function(r){return r.sol;},r:function(r){return r.sol;}},
+          {k:'inst',t:'Instaladas',sort:function(r){return r.inst;},r:function(r){return r.inst;}},
+          {k:'conv',t:'% conversión',sort:function(r){return r.sol?r.inst/r.sol:0;},r:function(r){return pct(r.inst,r.sol)+'%';}},
+          {k:'pag',t:'Pagando',sort:function(r){return r.pag;},r:function(r){return r.pag;}}
+        ];
+        gridRender(document.getElementById('est-vend'),vCols,vRows,{key:'inf-est-v',note:vRows.length+' vendedor(es) · '+_infPeriodo()});
+      }
+      _infExp={ name:'estudio_ventas_'+desde+'_a_'+hasta,
+        data:[['Canal','Solicitudes','% del total','Instaladas','% conversion','Pagando']]
+          .concat(canRows.map(function(r){ return [r.canal,r.sol,pct(r.sol,tot.sol)+'%',r.inst,pct(r.inst,r.sol)+'%',r.pag]; }))
+          .concat([['TOTAL',tot.sol,'100%',tot.inst,pct(tot.inst,tot.sol)+'%',tot.pag]]) };
+    }).catch(function(){ cont.innerHTML='<div class="center" style="padding:30px;color:#dc2626">No se pudo cargar el estudio.</div>'; _infExp=null; });
   }
 
   // ── INFORME DE ALTAS DEL MES ──

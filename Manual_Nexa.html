@@ -438,12 +438,33 @@
     <div class="nota">El <b>cierre final</b> de una baja borra al cliente del sistema. Es una acción de alto impacto: se hace solo desde el flujo de desconexiones, nunca a mano.</div>
   </section>
 
+  <!-- ESTUDIO DE VENTAS -->
+  <section class="seccion" id="estudio">
+    <h2>12 · Estudio de ventas y "¿cómo nos conoció?"</h2>
+    <p>En el formulario de alta, el cliente (o quien carga la solicitud) elige <b>cómo nos conoció</b>: Instagram, Facebook, Otra red social, Vendedor de calle, <b>Vecino</b>, Familiar / Conocido, Fui cliente antes u Otro. Ese dato queda guardado en la solicitud y sirve para medir de dónde llegan los clientes.</p>
+    <h3>Dónde se ve</h3>
+    <ul>
+      <li>En la <b>ficha del cliente</b>, dentro de la tarjeta "📥 Solicitud", aparece el canal con el ícono 📣.</li>
+      <li>En <b>Informes → 📈 Estudio de ventas</b>: un informe entre fechas de cómo vienen los clientes.</li>
+    </ul>
+    <h3>Qué muestra el informe</h3>
+    <ul>
+      <li><b>KPIs</b>: solicitudes (altas) del período, cuántas se <b>instalaron</b> (y %), cuántas están <b>pagando</b> (y %), y qué % tiene cargado el canal.</li>
+      <li><b>Gráfico de torta</b> con la distribución por canal.</li>
+      <li><b>Tabla por canal</b>: solicitudes, % del total, instaladas, % de conversión y pagando.</li>
+      <li><b>Tabla por vendedor</b> (se llena cuando las solicitudes se cargan con el link del vendedor).</li>
+      <li>Botón <b>Excel (CSV)</b> para bajar el detalle.</li>
+    </ul>
+    <div class="nota">El canal se empezó a registrar en <b>diciembre 2026</b>; las solicitudes anteriores figuran como "(sin dato)". La columna <b>Pagando</b> depende del sync de pagos de ISPcube, así que tarda: se lee mejor con uno o dos meses de atraso. El estudio cuenta <b>solo altas</b> (no cambios de plan ni de titularidad).</div>
+  </section>
+
   <!-- 10. CONTROL DE VERSIONES -->
   <section class="seccion" id="versiones">
     <h2>13 · Control de versiones del manual</h2>
     <p>Este manual se actualiza junto con el sistema. Cada cambio importante queda anotado acá.</p>
     <table>
       <tr><th>Manual</th><th>Sistema</th><th>Fecha</th><th>Qué cambió</th></tr>
+      <tr><td>v4</td><td>v4.47</td><td>10-12-2026</td><td>Nueva opción <b>Vecino</b> en "¿cómo nos conoció?" del formulario de alta. El canal ahora se ve en la <b>ficha del cliente</b> (tarjeta Solicitud). Y se agregó <b>Informes → 📈 Estudio de ventas</b>: informe entre fechas de cómo llegan los clientes, con conversión (instaladas / pagando), gráfico de torta por canal, tabla por canal y por vendedor, y export CSV. <i>(El manual venía sin actualizar desde v1.50; esta entrada documenta solo lo nuevo de ventas/solicitudes.)</i></td></tr>
       <tr><td>v3</td><td>v1.50</td><td>21-06-2026</td><td>Dos módulos nuevos documentados: <b>Servicios</b> (trabajos fuera de internet, con stock propio; ahora se pueden <b>editar horarios y materiales y eliminar órdenes incluso ya finalizadas</b>, devolviendo el material a stock) y <b>Desconexiones y bajas</b> (lista de cortes por cuadrilla con columnas y filtros, <b>compromiso de pago</b> de 7/3 días desde la app del técnico, "ya pagó verificado", y salida automática cuando el cliente queda en deuda 0). Además: el <b>dashboard</b> ahora suma los cortes de desconexión por cuadrilla por día y se puede hacer clic en cada trabajo o corte para ver su detalle.</td></tr>
       <tr><td>v2</td><td>v0.91</td><td>13-06-2026</td><td>Nuevo módulo <b>Vendedores y comisiones</b> (links por vendedor, cuenta corriente, pagos con comprobante, acceso del vendedor). Además: dashboard "Operación por día", buscadores en Órdenes/Validación/Solicitudes, botón Rechazar en la app del técnico, detalle de stock por material, módulo Actividad y panel responsive en celular.</td></tr>
       <tr><td>v1</td><td>v0.31</td><td>10-06-2026</td><td>Primera versión del manual: flujo completo, roles, depósito, cuentas TV, estados y app del técnico (diseño).</td></tr>
@@ -452,7 +473,7 @@
   </section>
 
   <footer>
-    Sistema de Gestión Nexa · Manual v3 (sistema v1.50) · Generado para capacitación del equipo.
+    Sistema de Gestión Nexa · Manual v4 (sistema v4.47) · Generado para capacitación del equipo.
   </footer>
 </div>
 
