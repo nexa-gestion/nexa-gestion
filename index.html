@@ -256,7 +256,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.48';
+  var VER='v4.49';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -5896,10 +5896,13 @@
     modal('<h2>'+(nuevo?'Nuevo vendedor':'Editar vendedor')+'</h2>'
       +'<label class="l">Nombre</label><input id="vf-nombre" value="'+esc(v.nombre||'')+'">'
       +'<div style="display:flex;gap:10px"><div style="flex:1"><label class="l">Teléfono</label><input id="vf-tel" value="'+esc(v.telefono||'')+'"></div><div style="flex:1"><label class="l">Email</label><input id="vf-email" value="'+esc(v.email||'')+'"></div></div>'
+      +'<div style="display:flex;gap:10px"><div style="flex:1"><label class="l">DNI / CUIT</label><input id="vf-dni" value="'+esc(v.dni_cuit||'')+'"></div><div style="flex:1"><label class="l">CBU / Alias (para pagarle)</label><input id="vf-cbu" value="'+esc(v.cbu_alias||'')+'"></div></div>'
+      +'<div style="display:flex;gap:10px"><div style="flex:1"><label class="l">Dirección</label><input id="vf-dir" value="'+esc(v.direccion||'')+'"></div><div style="flex:1"><label class="l">Zona</label><input id="vf-zona" value="'+esc(v.zona||'')+'"></div></div>'
       +'<label class="l">Tipo de comisión</label><select id="vf-ctipo">'+tipos.map(function(t){return '<option value="'+t[0]+'"'+((v.comision_tipo||'PORCENTAJE')===t[0]?' selected':'')+'>'+t[1]+'</option>';}).join('')+'</select>'
       +'<div id="vf-valwrap"><label class="l" id="vf-vallbl">Monto ($ por instalación)</label><input id="vf-valor" type="number" min="0" step="0.01" value="'+esc(v.comision_valor!=null?v.comision_valor:(nuevo?50:''))+'"></div>'
       +'<div style="border-top:1px solid var(--bord);margin-top:12px;padding-top:10px"><div class="l" style="margin:0 0 6px">Acceso del vendedor (para ver su cuenta)</div>'
         +'<div style="display:flex;gap:10px"><div style="flex:1"><label class="l">Usuario</label><input id="vf-usuario" value="'+esc(v.usuario||'')+'" autocapitalize="off"></div><div style="flex:1"><label class="l">Contraseña</label><input id="vf-clave" value="'+esc(v.clave||'')+'"></div></div></div>'
+      +'<label class="l" style="margin-top:10px">Notas / observaciones</label><textarea id="vf-notas" rows="2" style="width:100%;resize:vertical;font:inherit;padding:8px">'+esc(v.notas||'')+'</textarea>'
       +'<label class="l" style="display:flex;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" id="vf-activo"'+((v.activo===undefined||v.activo)?' checked':'')+' style="width:auto"> Activo</label>'
       +(v.token?('<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:9px 12px;margin-top:10px;font-size:12px;word-break:break-all">🔗 <b>Link de solicitud</b> (para el cliente): '+esc(_vendLink(v.token))+'<br><br>📊 <b>Acceso del vendedor</b>: '+esc(_vendLink(v.token).replace(/solicitud\.html.*$/,'vendedor.html'))+' (entra con su usuario y contraseña)</div>'):'')
       +'<div id="vf-err" style="color:var(--rojo);font-size:13px;min-height:14px;margin-top:8px"></div>'
@@ -5911,6 +5914,9 @@
     document.getElementById('vf-save').addEventListener('click',function(){
       var nombre=document.getElementById('vf-nombre').value.trim(); if(!nombre){ document.getElementById('vf-err').textContent='Poné un nombre.'; return; }
       var body={ nombre:nombre, telefono:document.getElementById('vf-tel').value.trim()||null, email:document.getElementById('vf-email').value.trim()||null,
+        dni_cuit:document.getElementById('vf-dni').value.trim()||null, cbu_alias:document.getElementById('vf-cbu').value.trim()||null,
+        direccion:document.getElementById('vf-dir').value.trim()||null, zona:document.getElementById('vf-zona').value.trim()||null,
+        notas:document.getElementById('vf-notas').value.trim()||null,
         usuario:document.getElementById('vf-usuario').value.trim()||null, clave:document.getElementById('vf-clave').value.trim()||null,
         comision_tipo:document.getElementById('vf-ctipo').value, comision_valor:parseFloat(document.getElementById('vf-valor').value)||0, activo:document.getElementById('vf-activo').checked };
       if(nuevo) body.token=_genToken();
@@ -5979,6 +5985,7 @@
         s._dev=(s._inst?s._half:0)+(s._pago?s._half:0); dev+=s._dev; });
       var pag=pagos.reduce(function(a,p){return a+(Number(p.monto)||0);},0), saldo=dev-pag;
       var h='<div class="toolbar" style="margin-bottom:10px"><button class="btn btn-2" id="cc-back">← Volver</button><h1 style="margin:0;font-size:20px">💰 '+esc(v.nombre)+'</h1><span class="muted">'+esc(_comTxt(v))+'</span></div>';
+      if(v.cbu_alias||v.dni_cuit||v.telefono){ h+='<div class="muted" style="margin:-4px 0 10px;font-size:13px">'+(v.cbu_alias?('💳 <b>'+esc(v.cbu_alias)+'</b>'):'')+(v.dni_cuit?('&nbsp;·&nbsp; DNI/CUIT '+esc(v.dni_cuit)):'')+(v.telefono?('&nbsp;·&nbsp; 📞 '+esc(v.telefono)):'')+'</div>'; }
       // resumen
       h+='<div class="dkpis" style="margin-bottom:14px">'
         +'<div class="dkpi" style="border-left-color:#2563eb"><div class="dkpi-lbl">Devengado</div><div class="dkpi-n" style="color:#2563eb">'+_money(dev)+'</div><div class="dkpi-sub">'+comis.length+' venta(s) con comisión · 50% al instalar + 50% al pagar</div></div>'
@@ -6013,6 +6020,7 @@
   }
   function comPagoModal(v){
     modal('<h2>💵 Registrar pago a '+esc(v.nombre)+'</h2>'
+      +(v.cbu_alias?('<div class="muted" style="margin:-6px 0 8px;font-size:13px">Transferir a: 💳 <b>'+esc(v.cbu_alias)+'</b></div>'):'')
       +'<div style="display:flex;gap:10px"><div style="flex:1"><label class="l">Fecha</label><input type="date" id="cp-fecha" value="'+_hoyISO()+'"></div><div style="flex:1"><label class="l">Monto $</label><input type="number" id="cp-monto" min="0" step="0.01" placeholder="0"></div></div>'
       +'<label class="l">Comprobante de transferencia (opcional)</label><input type="file" id="cp-file" accept="image/*,application/pdf" style="border:0;padding:6px 0"><div id="cp-fstat" class="muted" style="font-size:12px"></div>'
       +'<label class="l">Nota (opcional)</label><input id="cp-nota" placeholder="Ej: transferencia Galicia">'
