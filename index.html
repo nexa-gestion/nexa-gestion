@@ -256,7 +256,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.49';
+  var VER='v4.50';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -1437,9 +1437,12 @@
     sbPatch('clientes?id=eq.'+c.id,{baja_token:tok}).then(function(){ c.baja_token=tok; if(btn)btn.disabled=false; copiar(tok); }).catch(function(){ if(btn){ btn.disabled=false; btn.textContent='📉 Copiar link de baja'; } toast('No se pudo generar el link.'); });
   }
   function fichaCliente(id){
-    sbGet('clientes?id=eq.'+id+'&select=*,planes(nombre)&limit=1').then(function(d){
+    sbGet('clientes?id=eq.'+id+'&select=*,planes(nombre),solicitudes_alta(como_nos_conocio,created_at)&limit=1').then(function(d){
       var c=d[0]; if(!c) return;
       function fr(k,v){ return '<div class="ficha-row"><span class="k">'+k+'</span><span class="v">'+esc(v||'—')+'</span></div>'; }
+      // 📣 Canal (¿cómo nos conoció?): vive en solicitudes_alta; tomo la 1ª solicitud con dato
+      var _canal=''; if(Array.isArray(c.solicitudes_alta)){ var _sc=c.solicitudes_alta.filter(function(s){return s.como_nos_conocio;}).sort(function(a,b){return (a.created_at||'')<(b.created_at||'')?-1:1;})[0]; if(_sc)_canal=_sc.como_nos_conocio; }
+      var _canalRow='<div class="ficha-row"><span class="k">📣 Canal</span><span class="v">'+(_canal?esc(_canal):'<span class="muted">— no registrado</span>')+'</span></div>';
       var ispBlock = c.codigo_ispcube
         ? fr('Código ISPcube',c.codigo_ispcube)
         : (c.cartera
@@ -1479,7 +1482,7 @@
         +'<button class="btn btn-2" id="f-editcli" style="padding:4px 11px;font-size:12px;margin-left:auto">✏️ Editar datos</button></div>'
         +cuentaHtml
         +'<div class="fichagrid">'+fr('Empresa',c.empresa)+fr('Documento',(c.tipo_doc||'')+' '+(c.doc_numero||''))+'<div class="ficha-row"><span class="k">Teléfono</span><span class="v">'+esc(c.telefono||'—')+' '+waLink(c.telefono,cNom,'',_domLimpio(c.domicilio_full))+'</span></div>'+'<div class="ficha-row"><span class="k">Tel. alternativo</span><span class="v">'+(c.telefono_alt?(esc(c.telefono_alt)+' '+waLink(c.telefono_alt,cNom,'',_domLimpio(c.domicilio_full))):'<span style="color:#dc2626">— falta 2° número</span>')+'</span></div>'+fr('Email',c.email)
-        +fr('Domicilio',_domLimpio(c.domicilio_full))+fr('Barrio',c.barrio)
+        +fr('Domicilio',_domLimpio(c.domicilio_full))+fr('Barrio',c.barrio)+_canalRow
         +'<div class="ficha-row"><span class="k">Ubicación</span><span class="v" style="text-align:right">'+ubicLink(c.lat,c.lng)+'</span></div>'+fr('Nodo',c.nodo)
         +fr('Tecnología',c.tecnologia)+fr('TV / Fútbol',(c.tv_online?'TV ':'')+(c.pack_futbol?'Fútbol':'')||'No')
         +'<div class="ficha-row"><span class="k">📅 Fecha de alta</span><span class="v">'+(c.fecha_alta?(esc(fmtFecha(c.fecha_alta))+' <span class="muted" style="font-size:11px">· hace '+Math.floor((Date.now()-new Date(c.fecha_alta))/86400000)+' días</span>'):'—')+'</span></div>'+'</div>'
