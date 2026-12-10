@@ -1,0 +1,42 @@
+# =====================================================================
+#  NEXA ‚Äî Robot de sincronizaci√≥n ISPBrain (Zona Sur / Pintos) -> Supabase
+#  Este archivo va en el repo en:  .github/workflows/sync-brain.yml
+#
+#  Corre solo 2 veces por d√≠a (y tambi√©n a mano con "Run workflow").
+#  Las credenciales se leen de los GitHub Secrets (Settings > Secrets and
+#  variables > Actions). NUNCA van en el c√≥digo.
+#
+#  Secrets a cargar en el repo (los de Supabase YA est√°n, del sync de ISPcube):
+#    BRAIN_USER   = javier            (usuario del panel de Brain)
+#    BRAIN_PASS   = (clave del panel de Brain)
+#    SUPABASE_URL = https://xlfntplfhdjoqrofhcwe.supabase.co   (ya existe)
+#    SUPABASE_KEY = (anon key de Nexa)                          (ya existe)
+# =====================================================================
+name: Sync ISPBrain -> Nexa
+
+on:
+  schedule:
+    - cron: '0 10,22 * * *'   # 2 veces/d√≠a (UTC) ‚âà 7 y 19 hs Argentina
+                              # (corrido 1h respecto al de ISPcube para no solapar)
+  workflow_dispatch:          # bot√≥n manual "Run workflow"
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run sync
+        env:
+          BRAIN_BASE: 'https://wispcomunicaciones.ispbrain.io'
+          BRAIN_USER: ${{ secrets.BRAIN_USER }}
+          BRAIN_PASS: ${{ secrets.BRAIN_PASS }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: python3 sync_brain.py
