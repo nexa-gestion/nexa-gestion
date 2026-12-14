@@ -257,7 +257,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.58';
+  var VER='v4.59';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -9223,15 +9223,22 @@ var _OC_BARRIOS=[{"id":1921,"nombre":"Las Tacuaritas","rings":[[[-27.400461,-55.
     if(g('bj-reabrir')) g('bj-reabrir').addEventListener('click',function(){ upd({estado:'pendiente',retencion_resultado:null},'↩️ Reabierta'); });
     if(g('bj-conf')) g('bj-conf').addEventListener('click',function(){ _bjConfirmarBaja(o,obs()); });
   }
-  // Confirmar la baja → marca la solicitud y genera la desconexión (retiro de equipo) origen 'voluntaria'
+  // Confirmar la baja → marca la solicitud. El retiro del equipo es una OT RETIRO_EQUIPOS
+  // (sistema canónico). Si ya hay una OT de retiro viva —o una desconexión en curso—, NO se
+  // duplica; solo se genera una desconexión nueva cuando no existe ningún retiro en curso.
   function _bjConfirmarBaja(o,obsRet){
-    if(!confirm('Confirmar la baja y generar el retiro de equipo para que la cuadrilla lo recupere?')) return;
+    if(!confirm('¿Confirmar la baja? Si el cliente no tiene ya un retiro en curso, se genera uno para la cuadrilla.')) return;
     var id=o.id, cid=o.cliente_id, ahora=new Date().toISOString();
-    sbGet('desconexiones?cliente_id=eq.'+cid+'&estado=in.(PENDIENTE,ASIGNADA,PENDIENTE_ADMIN)&select=id&limit=1').then(function(ex){
-      var tieneDx=Array.isArray(ex)&&ex.length;
-      var go=function(dxId){ sbPatch('solicitudes_baja?id=eq.'+id,{estado:'baja_confirmada',retencion_obs:obsRet,desconexion_id:dxId||null,updated_at:ahora}).then(function(){ logAct('Baja confirmada',{entidad:'BAJA',entidad_id:id,detalle:(o.motivo_nombre||'')}); cerrarModal(); toast('✓ Baja confirmada · retiro de equipo generado'); vBajas(); }).catch(function(){ toast('No se pudo cerrar la baja.'); }); };
-      if(tieneDx){ go(ex[0].id); }   // ya tiene una baja en curso, no duplico
-      else sbPost('desconexiones',{cliente_id:cid,estado:'PENDIENTE',origen:'voluntaria',motivo:(o.motivo_nombre||null),obs_tecnico:'Baja voluntaria'+(o.motivo_nombre?(' — '+o.motivo_nombre):''),created_by:USER.id}).then(function(r){ go(Array.isArray(r)&&r[0]?r[0].id:null); }).catch(function(){ go(null); });
+    var cerrar=function(dxId,otNum,msg){ sbPatch('solicitudes_baja?id=eq.'+id,{estado:'baja_confirmada',retencion_obs:obsRet,desconexion_id:dxId||null,updated_at:ahora}).then(function(){ logAct('Baja confirmada',{entidad:'BAJA',entidad_id:id,detalle:(o.motivo_nombre||'')+(otNum?(' · retiro OT N° '+otNum):'')}); cerrarModal(); toast(msg); vBajas(); }).catch(function(){ toast('No se pudo cerrar la baja.'); }); };
+    Promise.all([
+      sbGet('ordenes_trabajo?cliente_id=eq.'+cid+'&tipo=eq.RETIRO_EQUIPOS&estado=not.in.(CANCELADA,NO_REALIZADA)&select=numero&order=created_at.desc&limit=1').catch(function(){return [];}),
+      sbGet('desconexiones?cliente_id=eq.'+cid+'&estado=in.(PENDIENTE,ASIGNADA,PENDIENTE_ADMIN)&select=id&limit=1').catch(function(){return [];})
+    ]).then(function(r){
+      var otNum=(Array.isArray(r[0])&&r[0][0])?r[0][0].numero:null;
+      var dxId=(Array.isArray(r[1])&&r[1][0])?r[1][0].id:null;
+      if(otNum){ cerrar(dxId,otNum,'✓ Baja confirmada · ya tenía retiro (OT N° '+otNum+'), no se duplicó'); return; } // el retiro ya existe como OT
+      if(dxId){ cerrar(dxId,null,'✓ Baja confirmada · retiro de equipo ya en curso'); return; }                       // ya hay desconexión en curso
+      sbPost('desconexiones',{cliente_id:cid,estado:'PENDIENTE',origen:'voluntaria',motivo:(o.motivo_nombre||null),obs_tecnico:'Baja voluntaria'+(o.motivo_nombre?(' — '+o.motivo_nombre):''),created_by:USER.id}).then(function(rr){ cerrar(Array.isArray(rr)&&rr[0]?rr[0].id:null,null,'✓ Baja confirmada · retiro de equipo generado'); }).catch(function(){ cerrar(null,null,'✓ Baja confirmada'); });
     }).catch(function(){ toast('No se pudo generar el retiro.'); });
   }
   // Tablero de análisis
