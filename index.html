@@ -80,7 +80,7 @@
   .ag-numlbl{ background:transparent!important; border:0!important; box-shadow:none!important; color:#fff!important; font-weight:700; font-size:11px; }
   .ag-numlbl::before{ display:none!important; }
   /* Modal */
-  .ov{ position:fixed; inset:0; background:rgba(15,23,42,.5); display:flex; align-items:center; justify-content:center; padding:14px; z-index:50; }
+  .ov{ position:fixed; inset:0; background:rgba(15,23,42,.5); display:flex; align-items:center; justify-content:center; padding:14px; z-index:2000; }
   .modal{ background:#fff; border-radius:14px; padding:16px 20px; width:720px; max-width:96vw; max-height:92vh; overflow:auto; font-size:13.5px; }
   .modal.wide{ width:1080px; }
   .modal h2{ margin:0 0 4px; font-size:18px; } .row{ display:flex; gap:10px; } .row>div{ flex:1; }
@@ -92,7 +92,7 @@
   @media(max-width:820px){ .fsgrid{ grid-template-columns:1fr 1fr; } }
   .ficha-row{ display:flex; justify-content:space-between; gap:12px; padding:7px 0; border-bottom:1px solid var(--bord); }
   .ficha-row .k{ color:var(--gris); white-space:nowrap; } .ficha-row .v{ font-weight:600; text-align:right; }
-  .toast{ position:fixed; bottom:18px; right:18px; background:var(--dark); color:#fff; padding:12px 16px; border-radius:10px; z-index:99; opacity:0; transition:.2s; }
+  .toast{ position:fixed; bottom:18px; right:18px; background:var(--dark); color:#fff; padding:12px 16px; border-radius:10px; z-index:2600; opacity:0; transition:.2s; }
   .toast.show{ opacity:1; }
   .muted{ color:var(--gris); } .center{ text-align:center; padding:30px; color:var(--gris); }
   .spin{ display:inline-block; width:26px; height:26px; border:3px solid #e2e8f0; border-top-color:var(--pri); border-radius:50%; animation:sp 1s linear infinite; }
@@ -257,7 +257,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.55';
+  var VER='v4.56';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
