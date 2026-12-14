@@ -257,7 +257,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.53';
+  var VER='v4.55';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -1480,6 +1480,17 @@
           +'<div style="font-weight:700;color:#991b1b">⚠️ Falta cargar este cliente en ISPcube</div>'
           +'<div class="muted" style="margin:6px 0">Cuando lo des de alta en ISPcube, pegá acá su N° para marcarlo como cargado.</div>'
           +'<div style="display:flex;gap:8px"><input id="f-isp" placeholder="N° de cliente en ISPcube" style="flex:1"><button class="btn btn-ok" id="f-isp-save">Guardar</button></div></div>');
+      // 🏦 Alias de cobro (SIRO). Solo valores REALES (siro_alias/siro_cbu): Brain desde el TIM de Roela; ISPcube desde la API (cuando se sincronice).
+      var _siroAlias=c.siro_alias||null, _siroCbu=c.siro_cbu||null;
+      function _siroCopy(val){ return val?('<span class="siro-copy" data-v="'+esc(val)+'" style="cursor:pointer;font-weight:700" title="Copiar">'+esc(val)+' <span style="font-size:11px">📋</span></span>'):'<span class="muted">—</span>'; }
+      var siroBlock='';
+      if(_siroAlias){
+        siroBlock='<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px;margin-top:10px">'
+          +'<div style="font-weight:700;color:#166534;margin-bottom:6px">🏦 Alias de cobro (SIRO)</div>'
+          +'<div class="ficha-row"><span class="k">Alias</span><span class="v">'+_siroCopy(_siroAlias)+'</span></div>'
+          +(_siroCbu?('<div class="ficha-row"><span class="k">CBU</span><span class="v">'+_siroCopy(_siroCbu)+'</span></div>'):'')
+          +'</div>';
+      }
       var cNom=((c.nombre||'')+' '+(c.apellido||'')).trim();
       // ── 💳 Cuenta: saldo de ISPcube + datos de cobranza (defensivo: muestra lo que esté sincronizado) ──
       var _dv=Number(c.deuda||0);
@@ -1520,11 +1531,13 @@
           +'<div style="margin-top:8px"><label class="l">📡 Plan contratado <span class="muted">(cambia el plan y ajusta la tecnología)</span></label><select id="f-plan"><option value="">— sin plan —</option>'+REF.planes.map(function(p){return '<option value="'+p.id+'"'+(String(c.plan_id||'')===String(p.id)?' selected':'')+'>'+esc(p.nombre)+(p.tecnologia?(' · '+esc(p.tecnologia)):'')+'</option>';}).join('')+'</select></div>'
           +'<button class="btn btn-ok" id="f-conx-save" style="margin-top:8px">💾 Guardar conexión y plan</button></div>'
         +ispBlock
+        +siroBlock
         +'<div id="f-hist" style="margin-top:14px"></div>'
         +'<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn btn-pri" id="f-ot">+ Generar OT</button><button class="btn btn-2" id="f-bajalink" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412" title="Genera el link para que el cliente complete su baja">📉 Copiar link de baja</button><button class="btn btn-2" id="f-close">Cerrar</button></div>', 'wide');
       document.getElementById('f-close').addEventListener('click',cerrarModal);
       document.getElementById('f-ot').addEventListener('click',function(){ cerrarModal(); nuevaOT(c); });
       var _fbl=document.getElementById('f-bajalink'); if(_fbl) _fbl.addEventListener('click',function(){ _copiarLinkBaja(c, _fbl); });
+      var _ovSiro=document.getElementById('ov'); if(_ovSiro) _ovSiro.addEventListener('click',function(e){ var cp=e.target.closest('.siro-copy'); if(!cp)return; var v=cp.getAttribute('data-v'); if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(v).then(function(){toast('Copiado ✓');},function(){prompt('Copiá:',v);}); } else prompt('Copiá:',v); });
       // cortes (veces que entró a la cola de corte por mora) + compromisos de pago pedidos → chips en 💳 Cuenta
       sbGet('desconexiones?cliente_id=eq.'+c.id+'&origen=in.(bloqueado_30d,baja_isp)&select=compromiso_count&limit=200').then(function(dx){
         dx=Array.isArray(dx)?dx:[]; var cortes=dx.length, comp=dx.reduce(function(a,d){return a+(Number(d.compromiso_count)||0);},0);
@@ -1838,7 +1851,7 @@
   // ══ EXPANSIÓN DE RED ══ (dónde extender: agrupa la demanda fuera de cobertura y la rankea por demanda/distancia)
   function _haversine(a,b){ var R=6371000,dLa=(b[0]-a[0])*Math.PI/180,dLn=(b[1]-a[1])*Math.PI/180,l1=a[0]*Math.PI/180,l2=b[0]*Math.PI/180; var x=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(l1)*Math.cos(l2)*Math.sin(dLn/2)*Math.sin(dLn/2); return 2*R*Math.asin(Math.min(1,Math.sqrt(x))); }
   function _dbscanGeo(pts,eps,minPts){ var n=pts.length,lab=new Array(n).fill(0); function reg(i){ var nb=[]; for(var j=0;j<n;j++){ if(_haversine(pts[i],pts[j])<=eps) nb.push(j); } return nb; } var C=0; for(var i=0;i<n;i++){ if(lab[i]!==0) continue; var nb=reg(i); if(nb.length<minPts){ lab[i]=-1; continue; } C++; lab[i]=C; var s=nb.slice(); for(var k=0;k<s.length;k++){ var q=s[k]; if(lab[q]===-1) lab[q]=C; if(lab[q]!==0) continue; lab[q]=C; var nb2=reg(q); if(nb2.length>=minPts) s=s.concat(nb2); } } return lab; }
-  var _expState={ umbral:250, eps:300, min:3 }, _expMap=null, _expLayer=null, _expData=[], _expNaps=[], _expClusters=[];
+  var _expState={ umbral:250, eps:300, min:3 }, _expMap=null, _expLayer=null, _expData=[], _expNaps=[], _expClusters=[], _expManual=[], _expPicking=false;
   function _napCerca(la,ln){ var best=1e12,bi=-1; for(var i=0;i<_expNaps.length;i++){ var d=_haversine([la,ln],_expNaps[i]); if(d<best){best=d;bi=i;} } return {d:best,nap:_expNaps[bi]||[0,0,'']}; }
   function vExpansion(){ loading(); ensureLeaflet(_expRender); }
   function _expRender(){
@@ -1846,26 +1859,36 @@
       +'<div class="toolbar" style="gap:10px;align-items:center;flex-wrap:wrap">'
       +'<label style="display:flex;align-items:center;gap:4px;font-weight:700;color:#dc2626"><input type="checkbox" id="ex-rech" checked> Rechazadas</label>'
       +'<label style="display:flex;align-items:center;gap:4px;font-weight:700;color:#2563eb"><input type="checkbox" id="ex-pend" checked> Pendientes</label>'
+      +'<label style="display:flex;align-items:center;gap:4px;font-weight:700;color:#b45309"><input type="checkbox" id="ex-man" checked> ⭐ Puntos cargados</label>'
       +'<span style="width:1px;height:20px;background:var(--bord)"></span>'
       +'<label class="l" style="margin:0" title="Distancia mínima al NAP más cercano para considerar un pedido fuera de cobertura">Fuera de cob. &gt;</label><input type="number" id="ex-umbral" value="250" style="width:72px"> m'
       +'<label class="l" style="margin:0" title="Radio para agrupar pedidos en una misma zona">Radio zona</label><input type="number" id="ex-eps" value="300" style="width:72px"> m'
       +'<label class="l" style="margin:0" title="Mínimo de pedidos para que una zona cuente">Mín./zona</label><input type="number" id="ex-min" value="3" style="width:56px">'
       +'<button class="btn btn-pri" id="ex-calc">Calcular</button>'
+      +'<span style="width:1px;height:20px;background:var(--bord)"></span>'
+      +'<button class="btn btn-2" id="ex-add">➕ Cargar punto</button>'
+      +'<button class="btn btn-2" id="ex-pick" title="Tocar el mapa para marcar el punto">📍 Marcar en mapa</button>'
       +'<span class="muted" id="ex-info" style="margin-left:auto;font-weight:700"></span></div>';
     view.innerHTML+='<div id="exmap" style="height:56vh;min-height:340px;border:1px solid var(--bord);border-radius:12px;overflow:hidden;margin-bottom:12px"></div><div id="exrank"></div>';
     document.getElementById('ex-calc').addEventListener('click',_expCalc);
+    var _eAdd=document.getElementById('ex-add'); if(_eAdd) _eAdd.addEventListener('click',function(){ _expAddModal(null); });
+    var _ePick=document.getElementById('ex-pick'); if(_ePick) _ePick.addEventListener('click',function(){ _expPicking=!_expPicking; this.classList.toggle('btn-pri',_expPicking); this.classList.toggle('btn-2',!_expPicking); var mc=document.getElementById('exmap'); if(mc) mc.style.cursor=_expPicking?'crosshair':''; if(_expPicking) toast('Tocá el punto en el mapa'); });
+    var _eMan=document.getElementById('ex-man'); if(_eMan) _eMan.addEventListener('change',_expCalc);
     var cont=document.getElementById('exmap'); cont.innerHTML='<div class="center" style="padding-top:40px"><div class="spin"></div></div>';
     Promise.all([
       sbGet('solicitudes_alta?estado=in.(rechazada,pendiente)&lat=not.is.null&select=nombre,apellido,barrio,estado,created_at,observaciones,lat,lng&limit=4000').catch(function(){return [];}),
-      sbGet('geo_naps?select=codigo,lat,lng&activo=eq.true&limit=3000').catch(function(){return [];})
+      sbGet('geo_naps?select=codigo,lat,lng&activo=eq.true&limit=3000').catch(function(){return [];}),
+      sbGet('expansion_puntos?select=*&order=created_at.desc&limit=3000').catch(function(){return [];})
     ]).then(function(r){
       var inZ=function(la,ln){ return la>-28.5&&la<-26&&ln>-57&&ln<-54; };
       _expData=(Array.isArray(r[0])?r[0]:[]).filter(function(s){ return inZ(+s.lat,+s.lng); });
       _expNaps=(Array.isArray(r[1])?r[1]:[]).filter(function(n){ return n.lat&&n.lng&&inZ(+n.lat,+n.lng); }).map(function(n){ return [+n.lat,+n.lng,n.codigo]; });
+      _expManual=(Array.isArray(r[2])?r[2]:[]).filter(function(s){ return inZ(+s.lat,+s.lng); });
       if(_expMap){ try{_expMap.remove();}catch(e){} _expMap=null; }
       cont.innerHTML='';
       _expMap=L.map(cont,{preferCanvas:true}).setView([-27.42,-55.92],12);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(_expMap);
+      _expMap.on('click',function(e){ if(!_expPicking) return; _expPicking=false; var bt=document.getElementById('ex-pick'); if(bt){ bt.classList.remove('btn-pri'); bt.classList.add('btn-2'); } var mc=document.getElementById('exmap'); if(mc) mc.style.cursor=''; _expAddModal({lat:+e.latlng.lat.toFixed(6),lng:+e.latlng.lng.toFixed(6)}); });
       setTimeout(function(){ if(_expMap) _expMap.invalidateSize(); },200);
       _expCalc();
     });
@@ -1880,9 +1903,18 @@
     _expNaps.forEach(function(n){ L.circleMarker([n[0],n[1]],{radius:2.5,color:'#7c3aed',fillColor:'#a78bfa',fillOpacity:.75,weight:1}).addTo(_expLayer); });
     var fuera=[];
     _expData.forEach(function(s){ if(s.estado==='rechazada'&&!incR) return; if(s.estado==='pendiente'&&!incP) return; var nc=_napCerca(+s.lat,+s.lng); if(nc.d>_expState.umbral){ s._d=nc.d; fuera.push(s); } });
+    // ── PUNTOS CARGADOS A MANO (demanda registrada: ubicación que mandó el cliente donde no hay red) ──
+    var incM=document.getElementById('ex-man'); incM=incM?incM.checked:true;
+    _expManual.forEach(function(s){
+      if(incM){ var nc=_napCerca(+s.lat,+s.lng); if(nc.d>_expState.umbral){ s.estado='manual'; s._d=nc.d; fuera.push(s); } }
+      // se dibujan SIEMPRE (están o no dentro de cobertura): es demanda que quedó guardada para analizar
+      var mk=L.marker([+s.lat,+s.lng],{icon:L.divIcon({className:'',html:'<div style="font-size:19px;line-height:19px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))">⭐</div>',iconSize:[19,19],iconAnchor:[10,10]})}).addTo(_expLayer);
+      mk.bindPopup('<b>⭐ Punto cargado</b><br>'+esc(s.nombre||'(sin nombre)')+(s.telefono?('<br>📞 '+esc(s.telefono)):'')+(s.barrio?('<br>'+esc(s.barrio)):'')+(s.nota?('<br><i>'+esc(s.nota)+'</i>'):'')+'<br><a href="#" class="exp-del" style="color:#dc2626;font-weight:700">🗑 Borrar</a>');
+      mk.on('popupopen',function(ev){ var a=ev.popup&&ev.popup._contentNode&&ev.popup._contentNode.querySelector('.exp-del'); if(a) a.addEventListener('click',function(e){ e.preventDefault(); _expDelPunto(s.id); }); });
+    });
     var pts=fuera.map(function(s){ return [+s.lat,+s.lng]; });
     var lab=_dbscanGeo(pts,_expState.eps,_expState.min);
-    fuera.forEach(function(s,i){ if(lab[i]===-1){ L.circleMarker([+s.lat,+s.lng],{radius:4,color:'#94a3b8',fillColor:'#cbd5e1',fillOpacity:.6,weight:1}).bindPopup(esc(((s.nombre||'')+' '+(s.apellido||'')).trim())+'<br>'+esc(s.barrio||'')+'<br><i>pedido aislado</i>').addTo(_expLayer); } });
+    fuera.forEach(function(s,i){ if(lab[i]===-1 && s.estado!=='manual'){ L.circleMarker([+s.lat,+s.lng],{radius:4,color:'#94a3b8',fillColor:'#cbd5e1',fillOpacity:.6,weight:1}).bindPopup(esc(((s.nombre||'')+' '+(s.apellido||'')).trim())+'<br>'+esc(s.barrio||'')+'<br><i>pedido aislado</i>').addTo(_expLayer); } });
     var cl={}; fuera.forEach(function(s,i){ var c=lab[i]; if(c<=0) return; if(!cl[c]) cl[c]={pts:[],barrios:{}}; cl[c].pts.push(s); var b=s.barrio||'?'; cl[c].barrios[b]=(cl[c].barrios[b]||0)+1; });
     _expClusters=Object.keys(cl).map(function(c){ var g=cl[c].pts; var la=g.reduce(function(a,s){return a+(+s.lat);},0)/g.length, ln=g.reduce(function(a,s){return a+(+s.lng);},0)/g.length; var nc=_napCerca(la,ln); var barrio=Object.keys(cl[c].barrios).sort(function(a,b){return cl[c].barrios[b]-cl[c].barrios[a];})[0]; return { n:g.length, la:la, ln:ln, dist:nc.d, nap:nc.nap, barrio:barrio, score:g.length/(Math.max(nc.d,50)/1000) }; }).sort(function(a,b){return b.score-a.score;});
     var maxScore=_expClusters.length?_expClusters[0].score:1;
@@ -1892,7 +1924,7 @@
       L.marker([k.la,k.ln],{icon:L.divIcon({className:'',html:'<div style="background:'+color+';color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.4)">'+k.n+'</div>',iconSize:[26,26],iconAnchor:[13,13]})}).bindPopup('<b>Zona #'+(idx+1)+' · '+esc(k.barrio)+'</b><br>'+k.n+' pedidos sin cobertura<br>A '+Math.round(k.dist)+' m del NAP '+esc(k.nap[2]||'')+'<br>Score: <b>'+k.score.toFixed(1)+'</b>').addTo(_expLayer);
     });
     _expRank();
-    var info=document.getElementById('ex-info'); if(info) info.innerHTML='<b>'+_expClusters.length+'</b> zonas · '+fuera.length+' pedidos fuera de cobertura';
+    var info=document.getElementById('ex-info'); if(info) info.innerHTML='<b>'+_expClusters.length+'</b> zonas · '+fuera.length+' pedidos fuera de cobertura'+(_expManual.length?(' · ⭐ <b>'+_expManual.length+'</b> cargados'):'');
     if(_expClusters.length){ _expMap.setView([_expClusters[0].la,_expClusters[0].ln],14); }
   }
   function _expRank(){
@@ -1903,6 +1935,42 @@
     c.innerHTML=h+'</tbody></table><p class="muted" style="font-size:12px;margin-top:6px">Score = pedidos ÷ distancia a la red (en km). Más alto = más demanda y más cerca → conviene primero. El costo y payback los sumamos con tus números de obra (costo por metro de fibra) y ARPU.</p>';
     Array.prototype.forEach.call(c.querySelectorAll('tr[data-i]'),function(tr){ tr.addEventListener('click',function(){ var k=_expClusters[+tr.getAttribute('data-i')]; _expMap.setView([k.la,k.ln],15); }); });
   }
+  // Saca lat,lng de: "lat, lng" suelto · URL de Google Maps (@lat,lng o ?q=/ll=/query=) · cualquier par de decimales
+  function _expParseCoord(s){ s=String(s||'');
+    var m=s.match(/@(-?\d{1,3}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})/)
+       || s.match(/[?&](?:q|ll|query|destination|center)=(-?\d{1,3}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})/i)
+       || s.match(/(-?\d{1,3}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/);
+    if(!m) return null; var la=+m[1], ln=+m[2]; if(!isFinite(la)||!isFinite(ln)||Math.abs(la)>90||Math.abs(ln)>180) return null; return {lat:la,lng:ln};
+  }
+  function _expAddModal(pre){
+    var pc=(pre&&pre.lat!=null)?(pre.lat+', '+pre.lng):'';
+    modal('<h3 style="margin:0 0 6px">➕ Cargar punto de demanda</h3>'
+      +'<p class="muted" style="font-size:13px;margin:0 0 10px">Pegá la <b>ubicación</b> que te mandó el cliente (link de Google Maps / WhatsApp) o las coordenadas <b>lat, lng</b>. Si es un link corto (maps.app.goo.gl) abrilo primero y copiá el link largo o las coordenadas. También podés cerrar y tocar <b>📍 Marcar en mapa</b>.</p>'
+      +'<label class="l">Ubicación o coordenadas</label><input id="exp-coord" placeholder="-27.4321, -55.9123  ·  o link de Maps" value="'+esc(pc)+'" style="width:100%;box-sizing:border-box">'
+      +'<div id="exp-coordok" style="font-size:12px;margin:4px 0 8px;min-height:16px"></div>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
+        +'<div style="flex:1;min-width:150px"><label class="l">Nombre / referencia</label><input id="exp-nom" style="width:100%;box-sizing:border-box"></div>'
+        +'<div style="flex:1;min-width:120px"><label class="l">Teléfono</label><input id="exp-tel" style="width:100%;box-sizing:border-box"></div>'
+      +'</div>'
+      +'<label class="l" style="margin-top:6px">Barrio / zona</label><input id="exp-bar" style="width:100%;box-sizing:border-box">'
+      +'<label class="l" style="margin-top:6px">Nota</label><textarea id="exp-nota" rows="2" style="width:100%;box-sizing:border-box"></textarea>'
+      +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn btn-2" id="exp-cancel">Cancelar</button><button class="btn btn-pri" id="exp-save">Guardar punto</button></div>','wide');
+    var ci=document.getElementById('exp-coord'), ok=document.getElementById('exp-coordok');
+    function chk(){ var c=_expParseCoord(ci.value); if(!c){ ok.style.color='#94a3b8'; ok.textContent=ci.value.trim()?'No encontré coordenadas válidas todavía…':''; return; } var dentro=(c.lat>-28.5&&c.lat<-26&&c.lng>-57&&c.lng<-54); ok.style.color=dentro?'#15803d':'#d97706'; ok.innerHTML=(dentro?'✓ ':'⚠️ fuera de Misiones · ')+c.lat.toFixed(5)+', '+c.lng.toFixed(5); }
+    ci.addEventListener('input',chk); chk();
+    document.getElementById('exp-cancel').addEventListener('click',cerrarModal);
+    document.getElementById('exp-save').addEventListener('click',_expSave);
+  }
+  function _expSave(){
+    var c=_expParseCoord(document.getElementById('exp-coord').value);
+    if(!c){ toast('No encontré coordenadas válidas'); return; }
+    if(!(c.lat>-28.5&&c.lat<-26&&c.lng>-57&&c.lng<-54)){ if(!confirm('Esas coordenadas caen fuera de Misiones. ¿Guardar igual?')) return; }
+    var gv=function(id){ var e=document.getElementById(id); return e&&e.value.trim()?e.value.trim():null; };
+    var body={ lat:c.lat, lng:c.lng, nombre:gv('exp-nom'), telefono:gv('exp-tel'), barrio:gv('exp-bar'), nota:gv('exp-nota'), origen:'manual', created_by:(USER?String(USER.id):null) };
+    var b=document.getElementById('exp-save'); b.disabled=true; b.textContent='Guardando…';
+    sbPost('expansion_puntos',body).then(function(res){ var row=Array.isArray(res)?res[0]:res; if(row&&row.lat!=null) _expManual.unshift(row); else _expManual.unshift(body); cerrarModal(); toast('Punto guardado ✓'); _expCalc(); }).catch(function(){ b.disabled=false; b.textContent='Guardar punto'; toast('No se pudo guardar.'); });
+  }
+  function _expDelPunto(id){ if(!confirm('¿Borrar este punto cargado?')) return; fetch(SB_URL+'/rest/v1/expansion_puntos?id=eq.'+id,{method:'DELETE',headers:H}).then(function(){ _expManual=_expManual.filter(function(p){return String(p.id)!==String(id);}); toast('Punto borrado ✓'); _expCalc(); }).catch(function(){ toast('No se pudo borrar.'); }); }
   var _solSel={};
   function vSolicitudes(){
     loading(); _solSel={};
@@ -6264,7 +6332,8 @@ var _OC_BARRIOS=[{"id":1921,"nombre":"Las Tacuaritas","rings":[[[-27.400461,-55.
       +'<div class="center"><div class="spin"></div><div class="muted" style="margin-top:8px">Cargando red y clientes…</div></div>';
     Promise.all([
       sbGetAll('clientes?estado=eq.activo&select=id,numero_cliente,nombre,apellido,barrio,domicilio_full,tecnologia,lat,lng,caja_nap,puerto&order=id.asc'),
-      sbGetAll('ordenes_trabajo?lat_fin=not.is.null&cliente_id=not.is.null&select=cliente_id,lat_fin,lng_fin&order=fin_tec_at.asc.nullsfirst')
+      sbGetAll('ordenes_trabajo?lat_fin=not.is.null&cliente_id=not.is.null&select=cliente_id,lat_fin,lng_fin&order=fin_tec_at.asc.nullsfirst'),
+      sbGetAll('geo_naps?zona=eq.Zona%20Sur&select=codigo,lat,lng')
     ]).then(function(r){
       // ── CONGLOMERADO: por cliente, el GPS real del técnico (instalación/reparación) pisa al geocodificado ──
       var otGps={}; (r[1]||[]).forEach(function(o){ if(o.cliente_id!=null&&o.lat_fin!=null&&o.lng_fin!=null) otGps[o.cliente_id]={lat:o.lat_fin,lng:o.lng_fin}; });
@@ -6274,9 +6343,11 @@ var _OC_BARRIOS=[{"id":1921,"nombre":"Las Tacuaritas","rings":[[[-27.400461,-55.
       var cli=cliAll.filter(function(c){ if(_esWifi(c.tecnologia)){ exclW++; return false; } if(_OC_EXCL.test(c.barrio||'')){ exclZ++; return false; } return true; });
       // CAJAS NAP: set COMPLETO del KMZ, EMBEBIDO (_OC_NAPS) — 898 cajas reales (geo_naps dedupeaba códigos reusados y perdía cajas)
       var naps=(_OC_NAPS||[]).map(function(n){ return {codigo:n.c,lat:n.lat,lng:n.lng}; }).filter(function(n){return n.lat!=null&&n.lng!=null;});
+      // + RED ZONA SUR (ex-Pintos): cajas desde geo_naps, dedupe por coordenada (los códigos se reusan en cajas distintas). Se etiquetan como barrio "Zona Sur".
+      var _zsN=0, _zsSeen={}; (r[2]||[]).forEach(function(n){ if(n.lat==null||n.lng==null) return; var k=(+n.lat).toFixed(6)+','+(+n.lng).toFixed(6); if(_zsSeen[k]) return; _zsSeen[k]=1; naps.push({codigo:(n.codigo||'ZS'),lat:n.lat,lng:n.lng,_zs:true}); _zsN++; });
       // BARRIOS POPULARES (RENABAP): polígono + nombre OFICIAL, EMBEBIDOS en el HTML (_OC_BARRIOS)
       var barrios=(_OC_BARRIOS||[]).concat(_OC_BARRIOS_EXTRA||[]).map(function(b){ var rr=Array.isArray(b.rings)?b.rings.filter(function(x){return Array.isArray(x)&&x.length>2;}):[]; return {id:b.id,nombre:b.nombre||('Barrio '+b.id),rings:rr}; }).filter(function(b){return b.rings.length;});
-      _OCDATA={cli:cli,naps:naps,barrios:barrios,exclW:exclW,exclZ:exclZ,mejorados:mejorados};
+      _OCDATA={cli:cli,naps:naps,barrios:barrios,exclW:exclW,exclZ:exclZ,mejorados:mejorados,zsNaps:_zsN};
       _ocRender();
     }).catch(function(){ view.innerHTML='<h1>Ocupación de red</h1><div class="center">No se pudieron cargar los datos.</div>'; });
   }
@@ -6286,7 +6357,7 @@ var _OC_BARRIOS=[{"id":1921,"nombre":"Las Tacuaritas","rings":[[[-27.400461,-55.
     // 1) cada CAJA del KMZ a su barrio por UBICACIÓN (point-in-polygon) + índice por código normalizado
     var byCode={};
     d.naps.forEach(function(n){ n._cli=0; n._cliList=[]; n._cliObjs=[]; n._cliBar={}; n._poly=false; n._barrio=null; n._zid=null; n._geom=null; n._norm=_norm(n.codigo);
-      for(var i=0;i<d.barrios.length;i++){ var b=d.barrios[i], hit=false;
+      if(!n._zs) for(var i=0;i<d.barrios.length;i++){ var b=d.barrios[i], hit=false;
         for(var r=0;r<b.rings.length;r++){ if(pointInPoly(n.lat,n.lng,b.rings[r])){ hit=true; break; } }
         if(hit){ n._barrio=b.nombre; n._poly=true; n._zid='B'+b.id; n._geom=b.rings; break; }
       }
@@ -6312,7 +6383,7 @@ var _OC_BARRIOS=[{"id":1921,"nombre":"Las Tacuaritas","rings":[[[-27.400461,-55.
       else { sinCaja++; var bz=barrioDe(c.lat,c.lng)||_ocChacraNorm(c.barrio)||_ocZonaDom(c.domicilio_full); if(bz){ noBox.push(bz); pushCli(bz,c,'(sin caja)'); } else sinUbic++; }
     });
     // 2b) las cajas que NO caen en polígono toman la CHACRA dominante de sus clientes (de la dirección); si no tienen clientes, su nodo
-    d.naps.forEach(function(n){ if(n._poly) return; var best=null,bn=0; for(var k in n._cliBar){ if(n._cliBar[k]>bn){ bn=n._cliBar[k]; best=k; } } n._barrio = best || _ocNodoLbl(n.codigo); });
+    d.naps.forEach(function(n){ if(n._poly) return; var best=null,bn=0; for(var k in n._cliBar){ if(n._cliBar[k]>bn){ bn=n._cliBar[k]; best=k; } } n._barrio = n._zs ? 'Zona Sur' : (best || _ocNodoLbl(n.codigo)); });
     // clientes por barrio = según la etiqueta FINAL de su caja (+ los sin caja por su barrio/GPS)
     d.naps.forEach(function(n){ for(var i=0;i<n._cli;i++) addBar(n._barrio); n._cliObjs.forEach(function(c){ pushCli(n._barrio,c,n.codigo); }); });
     noBox.forEach(function(bz){ addBar(bz); });
@@ -6342,7 +6413,7 @@ var _OC_BARRIOS=[{"id":1921,"nombre":"Las Tacuaritas","rings":[[[-27.400461,-55.
         +_ocCard('Bocas libres', res.libres.toLocaleString('es-AR'), 'capacidad para vender')
         +_ocCard('Sin ubicar', res.sinNap.toLocaleString('es-AR'), 'sin caja ni barrio por GPS')
       +'</div>'
-      +'<div class="muted" style="font-size:12px;margin:-2px 0 6px">📍 <b>'+((_OCDATA.mejorados||0)).toLocaleString('es-AR')+'</b> clientes ubicados con el GPS real del técnico (instalación/reparación). · Excluidos del cálculo: <b>'+((_OCDATA.exclW||0)).toLocaleString('es-AR')+'</b> wireless + <b>'+((_OCDATA.exclZ||0)).toLocaleString('es-AR')+'</b> de 508/Hipódromo/597/Itaembé (no son red FTTH propia).</div>'
+      +'<div class="muted" style="font-size:12px;margin:-2px 0 6px">📍 <b>'+((_OCDATA.mejorados||0)).toLocaleString('es-AR')+'</b> clientes ubicados con el GPS real del técnico (instalación/reparación). · Excluidos del cálculo: <b>'+((_OCDATA.exclW||0)).toLocaleString('es-AR')+'</b> wireless + <b>'+((_OCDATA.exclZ||0)).toLocaleString('es-AR')+'</b> de 508/Hipódromo/597/Itaembé (no son red FTTH propia).'+((_OCDATA.zsNaps||0)?(' · Incluye <b>'+(_OCDATA.zsNaps).toLocaleString('es-AR')+'</b> cajas de <b>Zona Sur</b> (ex-Pintos). ⚠️ Pocos clientes tienen caja/puerto asignado todavía, su ocupación va a dar baja.'):'')+'</div>'
       +'<div id="oc-dash-head" style="cursor:pointer;user-select:none;display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;margin:4px 0 8px;color:#1e293b"><span id="oc-dash-arrow">'+(_ocDashOpen?'▼':'▶')+'</span> 📊 Análisis comercial <span class="muted" style="font-weight:400;font-size:12px">(gráficos y oportunidades)</span></div>'
       +'<div id="oc-dash-body" style="display:'+(_ocDashOpen?'flex':'none')+';gap:12px;flex-wrap:wrap;margin-bottom:12px">'
         +'<div style="flex:1;min-width:200px;background:#fff;border:1px solid var(--bord);border-radius:12px;padding:12px 14px"><div style="font-weight:700;margin-bottom:6px">Ocupación global</div><canvas id="oc-ch-donut" style="max-height:170px"></canvas></div>'
