@@ -257,7 +257,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.57';
+  var VER='v4.58';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -9213,7 +9213,7 @@ var _OC_BARRIOS=[{"id":1921,"nombre":"Las Tacuaritas","rings":[[[-27.400461,-55.
     else if(o.estado==='en_retencion'){ btns=_bx('btn btn-ok','bj-reten','🟢 Se retuvo (sigue de cliente)')+_bx('btn btn-2','bj-conf','✗ No se pudo → confirmar baja'); }
     else { btns=_bx('btn btn-2','bj-reabrir','↩️ Reabrir'); }
     modal(h+'<div style="display:flex;flex-direction:column;gap:6px;margin-top:12px">'+btns+'</div><div style="margin-top:10px"><button class="btn btn-2" id="bj-cerrar">Cerrar</button></div>');
-    var g=function(x){return document.getElementById(x);};
+    var g=function(x){return document.getElementById(x)||document.querySelector('#ov [data-id="'+x+'"]');};
     var obs=function(){ return (g('bj-rtobs')&&g('bj-rtobs').value.trim())||null; };
     var upd=function(body,msg){ body.updated_at=new Date().toISOString(); sbPatch('solicitudes_baja?id=eq.'+id,body).then(function(){ logAct('Baja: '+msg,{entidad:'BAJA',entidad_id:id,detalle:(o.motivo_nombre||'')}); cerrarModal(); toast(msg); vBajas(); }).catch(function(){ toast('No se pudo guardar.'); }); };
     g('bj-cerrar').addEventListener('click',cerrarModal);
