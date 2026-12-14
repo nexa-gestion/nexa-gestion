@@ -257,7 +257,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.56';
+  var VER='v4.57';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -1851,7 +1851,8 @@
   // ══ EXPANSIÓN DE RED ══ (dónde extender: agrupa la demanda fuera de cobertura y la rankea por demanda/distancia)
   function _haversine(a,b){ var R=6371000,dLa=(b[0]-a[0])*Math.PI/180,dLn=(b[1]-a[1])*Math.PI/180,l1=a[0]*Math.PI/180,l2=b[0]*Math.PI/180; var x=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(l1)*Math.cos(l2)*Math.sin(dLn/2)*Math.sin(dLn/2); return 2*R*Math.asin(Math.min(1,Math.sqrt(x))); }
   function _dbscanGeo(pts,eps,minPts){ var n=pts.length,lab=new Array(n).fill(0); function reg(i){ var nb=[]; for(var j=0;j<n;j++){ if(_haversine(pts[i],pts[j])<=eps) nb.push(j); } return nb; } var C=0; for(var i=0;i<n;i++){ if(lab[i]!==0) continue; var nb=reg(i); if(nb.length<minPts){ lab[i]=-1; continue; } C++; lab[i]=C; var s=nb.slice(); for(var k=0;k<s.length;k++){ var q=s[k]; if(lab[q]===-1) lab[q]=C; if(lab[q]!==0) continue; lab[q]=C; var nb2=reg(q); if(nb2.length>=minPts) s=s.concat(nb2); } } return lab; }
-  var _expState={ umbral:250, eps:300, min:3 }, _expMap=null, _expLayer=null, _expData=[], _expNaps=[], _expClusters=[], _expManual=[], _expPicking=false;
+  var _expState={ umbral:250, eps:300, min:3 }, _expMap=null, _expLayer=null, _expData=[], _expNaps=[], _expClusters=[], _expManual=[], _expOts=[], _expPicking=false;
+  var _EXP_OT_RE=/fuera de nodo|no hay red|sin red|sin puerto|no se puede tender|fuera de cobertura|cobertura|no llega la (red|fibra)/i;
   function _napCerca(la,ln){ var best=1e12,bi=-1; for(var i=0;i<_expNaps.length;i++){ var d=_haversine([la,ln],_expNaps[i]); if(d<best){best=d;bi=i;} } return {d:best,nap:_expNaps[bi]||[0,0,'']}; }
   function vExpansion(){ loading(); ensureLeaflet(_expRender); }
   function _expRender(){
@@ -1860,6 +1861,7 @@
       +'<label style="display:flex;align-items:center;gap:4px;font-weight:700;color:#dc2626"><input type="checkbox" id="ex-rech" checked> Rechazadas</label>'
       +'<label style="display:flex;align-items:center;gap:4px;font-weight:700;color:#2563eb"><input type="checkbox" id="ex-pend" checked> Pendientes</label>'
       +'<label style="display:flex;align-items:center;gap:4px;font-weight:700;color:#b45309"><input type="checkbox" id="ex-man" checked> ⭐ Puntos cargados</label>'
+      +'<label style="display:flex;align-items:center;gap:4px;font-weight:700;color:#be123c" title="OTs que el técnico no pudo hacer por falta de red: fuera de nodo, sin puerto en la caja, no se puede tender fibra"><input type="checkbox" id="ex-ots" checked> 🔧 OTs sin red</label>'
       +'<span style="width:1px;height:20px;background:var(--bord)"></span>'
       +'<label class="l" style="margin:0" title="Distancia mínima al NAP más cercano para considerar un pedido fuera de cobertura">Fuera de cob. &gt;</label><input type="number" id="ex-umbral" value="250" style="width:72px"> m'
       +'<label class="l" style="margin:0" title="Radio para agrupar pedidos en una misma zona">Radio zona</label><input type="number" id="ex-eps" value="300" style="width:72px"> m'
@@ -1874,16 +1876,23 @@
     var _eAdd=document.getElementById('ex-add'); if(_eAdd) _eAdd.addEventListener('click',function(){ _expAddModal(null); });
     var _ePick=document.getElementById('ex-pick'); if(_ePick) _ePick.addEventListener('click',function(){ _expPicking=!_expPicking; this.classList.toggle('btn-pri',_expPicking); this.classList.toggle('btn-2',!_expPicking); var mc=document.getElementById('exmap'); if(mc) mc.style.cursor=_expPicking?'crosshair':''; if(_expPicking) toast('Tocá el punto en el mapa'); });
     var _eMan=document.getElementById('ex-man'); if(_eMan) _eMan.addEventListener('change',_expCalc);
+    var _eOts=document.getElementById('ex-ots'); if(_eOts) _eOts.addEventListener('change',_expCalc);
     var cont=document.getElementById('exmap'); cont.innerHTML='<div class="center" style="padding-top:40px"><div class="spin"></div></div>';
     Promise.all([
       sbGet('solicitudes_alta?estado=in.(rechazada,pendiente)&lat=not.is.null&select=nombre,apellido,barrio,estado,created_at,observaciones,lat,lng&limit=4000').catch(function(){return [];}),
       sbGet('geo_naps?select=codigo,lat,lng&activo=eq.true&limit=3000').catch(function(){return [];}),
-      sbGet('expansion_puntos?select=*&order=created_at.desc&limit=3000').catch(function(){return [];})
+      sbGet('expansion_puntos?select=*&order=created_at.desc&limit=3000').catch(function(){return [];}),
+      sbGet('ordenes_trabajo?estado=in.(CANCELADA,NO_REALIZADA)&select=numero,motivo_cancelacion,lat_inicio,lng_inicio,lat_fin,lng_fin,cliente_libre&limit=1500').catch(function(){return [];})
     ]).then(function(r){
       var inZ=function(la,ln){ return la>-28.5&&la<-26&&ln>-57&&ln<-54; };
       _expData=(Array.isArray(r[0])?r[0]:[]).filter(function(s){ return inZ(+s.lat,+s.lng); });
       _expNaps=(Array.isArray(r[1])?r[1]:[]).filter(function(n){ return n.lat&&n.lng&&inZ(+n.lat,+n.lng); }).map(function(n){ return [+n.lat,+n.lng,n.codigo]; });
       _expManual=(Array.isArray(r[2])?r[2]:[]).filter(function(s){ return inZ(+s.lat,+s.lng); });
+      _expOts=(Array.isArray(r[3])?r[3]:[]).map(function(o){
+        var la=(o.lat_fin!=null?+o.lat_fin:(o.lat_inicio!=null?+o.lat_inicio:null));
+        var ln=(o.lng_fin!=null?+o.lng_fin:(o.lng_inicio!=null?+o.lng_inicio:null));
+        return { lat:la, lng:ln, numero:o.numero, motivo:(o.motivo_cancelacion||''), nombre:(o.cliente_libre||('OT N° '+o.numero)), barrio:null, estado:'ot' };
+      }).filter(function(o){ return o.lat!=null&&o.lng!=null&&inZ(o.lat,o.lng)&&_EXP_OT_RE.test(o.motivo); });
       if(_expMap){ try{_expMap.remove();}catch(e){} _expMap=null; }
       cont.innerHTML='';
       _expMap=L.map(cont,{preferCanvas:true}).setView([-27.42,-55.92],12);
@@ -1912,9 +1921,16 @@
       mk.bindPopup('<b>⭐ Punto cargado</b><br>'+esc(s.nombre||'(sin nombre)')+(s.telefono?('<br>📞 '+esc(s.telefono)):'')+(s.barrio?('<br>'+esc(s.barrio)):'')+(s.nota?('<br><i>'+esc(s.nota)+'</i>'):'')+'<br><a href="#" class="exp-del" style="color:#dc2626;font-weight:700">🗑 Borrar</a>');
       mk.on('popupopen',function(ev){ var a=ev.popup&&ev.popup._contentNode&&ev.popup._contentNode.querySelector('.exp-del'); if(a) a.addEventListener('click',function(e){ e.preventDefault(); _expDelPunto(s.id); }); });
     });
+    // ── OTs QUE NO SE PUDIERON HACER POR FALTA DE RED (fuera de nodo / sin puerto / no se puede tender) ──
+    var incO=document.getElementById('ex-ots'); incO=incO?incO.checked:true;
+    _expOts.forEach(function(s){
+      if(incO){ var nc=_napCerca(+s.lat,+s.lng); if(nc.d>_expState.umbral){ s._d=nc.d; fuera.push(s); } }
+      var mk=L.marker([+s.lat,+s.lng],{icon:L.divIcon({className:'',html:'<div style="font-size:18px;line-height:18px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))">🔧</div>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(_expLayer);
+      mk.bindPopup('<b>🔧 OT no realizada (sin red)</b><br>'+esc(s.nombre)+'<br>N° '+esc(String(s.numero||''))+(s.motivo?('<br><i>'+esc(s.motivo)+'</i>'):''));
+    });
     var pts=fuera.map(function(s){ return [+s.lat,+s.lng]; });
     var lab=_dbscanGeo(pts,_expState.eps,_expState.min);
-    fuera.forEach(function(s,i){ if(lab[i]===-1 && s.estado!=='manual'){ L.circleMarker([+s.lat,+s.lng],{radius:4,color:'#94a3b8',fillColor:'#cbd5e1',fillOpacity:.6,weight:1}).bindPopup(esc(((s.nombre||'')+' '+(s.apellido||'')).trim())+'<br>'+esc(s.barrio||'')+'<br><i>pedido aislado</i>').addTo(_expLayer); } });
+    fuera.forEach(function(s,i){ if(lab[i]===-1 && s.estado!=='manual' && s.estado!=='ot'){ L.circleMarker([+s.lat,+s.lng],{radius:4,color:'#94a3b8',fillColor:'#cbd5e1',fillOpacity:.6,weight:1}).bindPopup(esc(((s.nombre||'')+' '+(s.apellido||'')).trim())+'<br>'+esc(s.barrio||'')+'<br><i>pedido aislado</i>').addTo(_expLayer); } });
     var cl={}; fuera.forEach(function(s,i){ var c=lab[i]; if(c<=0) return; if(!cl[c]) cl[c]={pts:[],barrios:{}}; cl[c].pts.push(s); var b=s.barrio||'?'; cl[c].barrios[b]=(cl[c].barrios[b]||0)+1; });
     _expClusters=Object.keys(cl).map(function(c){ var g=cl[c].pts; var la=g.reduce(function(a,s){return a+(+s.lat);},0)/g.length, ln=g.reduce(function(a,s){return a+(+s.lng);},0)/g.length; var nc=_napCerca(la,ln); var barrio=Object.keys(cl[c].barrios).sort(function(a,b){return cl[c].barrios[b]-cl[c].barrios[a];})[0]; return { n:g.length, la:la, ln:ln, dist:nc.d, nap:nc.nap, barrio:barrio, score:g.length/(Math.max(nc.d,50)/1000) }; }).sort(function(a,b){return b.score-a.score;});
     var maxScore=_expClusters.length?_expClusters[0].score:1;
@@ -1924,7 +1940,7 @@
       L.marker([k.la,k.ln],{icon:L.divIcon({className:'',html:'<div style="background:'+color+';color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.4)">'+k.n+'</div>',iconSize:[26,26],iconAnchor:[13,13]})}).bindPopup('<b>Zona #'+(idx+1)+' · '+esc(k.barrio)+'</b><br>'+k.n+' pedidos sin cobertura<br>A '+Math.round(k.dist)+' m del NAP '+esc(k.nap[2]||'')+'<br>Score: <b>'+k.score.toFixed(1)+'</b>').addTo(_expLayer);
     });
     _expRank();
-    var info=document.getElementById('ex-info'); if(info) info.innerHTML='<b>'+_expClusters.length+'</b> zonas · '+fuera.length+' pedidos fuera de cobertura'+(_expManual.length?(' · ⭐ <b>'+_expManual.length+'</b> cargados'):'');
+    var info=document.getElementById('ex-info'); if(info) info.innerHTML='<b>'+_expClusters.length+'</b> zonas · '+fuera.length+' pedidos fuera de cobertura'+(_expManual.length?(' · ⭐ <b>'+_expManual.length+'</b> cargados'):'')+(_expOts.length?(' · 🔧 <b>'+_expOts.length+'</b> OTs sin red'):'');
     if(_expClusters.length){ _expMap.setView([_expClusters[0].la,_expClusters[0].ln],14); }
   }
   function _expRank(){
