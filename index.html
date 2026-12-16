@@ -38,6 +38,17 @@
   .nav a:hover{ color:#1e293b; background:rgba(37,99,235,.06); }
   .nav a.on{ color:var(--pri); background:rgba(37,99,235,.1); }
   .nav a .nbadge{ margin-left:auto; background:var(--rojo); color:#fff; font-size:10px; font-weight:800; padding:1px 7px; border-radius:99px; }
+  /* Buscador del menú lateral */
+  .navsearch{ padding:8px 12px 4px; border-bottom:1px solid var(--border2); }
+  .navsearch .nsbox{ position:relative; }
+  .navsearch .nsico{ position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:12px; color:#94a3b8; pointer-events:none; }
+  .navsearch input{ width:100%; box-sizing:border-box; padding:8px 28px 8px 30px; border:1px solid var(--bord); border-radius:9px; font-size:13.5px; background:#f8fafc; color:#475569; }
+  .navsearch input:focus{ outline:none; border-color:var(--pri); background:#fff; }
+  .navsearch input::placeholder{ color:#94a3b8; }
+  .navsearch .nsclr{ position:absolute; right:7px; top:50%; transform:translateY(-50%); border:0; background:transparent; color:#94a3b8; cursor:pointer; font-size:14px; line-height:1; padding:3px; }
+  .navsearch .nsclr:hover{ color:#475569; }
+  .nav .nav-noresult{ padding:14px 12px; font-size:12.5px; color:#94a3b8; text-align:center; display:none; }
+  .nav a.nav-hide-search, .nav .sec.nav-hide-search{ display:none!important; }
   .side .user{ padding:13px 16px; border-top:1px solid var(--border2); font-size:12px; color:#94a3b8; }
   .side .user .u-logout{ width:100%; margin-top:9px; padding:8px; background:rgba(220,38,38,.06); border:1px solid rgba(220,38,38,.2); color:var(--rojo); border-radius:8px; cursor:pointer; font-weight:700; font-size:12px; }
   .main{ flex:1; padding:22px 26px; max-width:100%; overflow-x:auto; }
@@ -201,7 +212,9 @@
   <div class="side-backdrop" id="side-bd"></div>
   <div class="side" id="side">
     <div class="logo" style="flex-direction:column;align-items:center;gap:5px;padding:16px 12px"><img src="assets/logo_gestion.png" alt="Nexa Gestión" style="max-width:100%;height:auto;display:block"><div class="lg-s">Panel de cuadrillas</div></div>
+    <div class="navsearch"><div class="nsbox"><span class="nsico">🔍</span><input id="navq" type="text" placeholder="Buscar en el menú…" autocomplete="off" spellcheck="false"><button id="navq-clr" class="nsclr" type="button" title="Limpiar" style="display:none">✕</button></div></div>
     <div class="nav" id="nav">
+      <div class="nav-noresult" id="nav-noresult">Sin resultados</div>
       <div class="sec">Principal</div>
       <a data-v="dashboard" class="on">📊 Dashboard</a>
       <a data-v="ordenes">🛠️ Órdenes de trabajo</a>
@@ -257,7 +270,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZm50cGxmaGRqb3Fyb2ZoY3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NTIyMjEsImV4cCI6MjA5NjUyODIyMX0.7uqzHQyrir23uCQ_GUabvX5kavr3VC_6UzaOizdZJI4';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.60';
+  var VER='v4.61';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -479,6 +492,35 @@
     Array.prototype.forEach.call(this.querySelectorAll('a'),function(x){x.classList.remove('on');});
     a.classList.add('on'); ir(a.getAttribute('data-v')); _sideToggle(false);
   });
+  // ── Buscador del menú (filtra ítems por texto, respeta ocultado por rol) ──
+  (function(){
+    var inp=document.getElementById('navq'); if(!inp) return;
+    var nav=document.getElementById('nav'), clr=document.getElementById('navq-clr'), nores=document.getElementById('nav-noresult');
+    function norm(s){ return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''); }
+    function filtrar(){
+      var q=norm(inp.value.trim());
+      if(clr) clr.style.display=q?'':'none';
+      var items=nav.querySelectorAll('a[data-v]'), anyVis=false;
+      Array.prototype.forEach.call(items,function(a){
+        var oculto = q!=='' && norm(a.textContent).indexOf(q)<0;
+        a.classList.toggle('nav-hide-search', oculto);
+        if(!oculto && a.style.display!=='none') anyVis=true; // visible = no filtrado Y no oculto por rol
+      });
+      // ocultar las secciones que quedan sin ítems visibles
+      var kids=nav.children, curSec=null, secVis=false;
+      function cerrarSec(){ if(curSec) curSec.classList.toggle('nav-hide-search', !secVis); }
+      for(var i=0;i<kids.length;i++){
+        var el=kids[i];
+        if(el.classList.contains('sec')){ cerrarSec(); curSec=el; secVis=false; }
+        else if(el.matches&&el.matches('a[data-v]')){ if(!el.classList.contains('nav-hide-search') && el.style.display!=='none') secVis=true; }
+      }
+      cerrarSec();
+      if(nores) nores.style.display=(q!=='' && !anyVis)?'block':'none';
+    }
+    inp.addEventListener('input',filtrar);
+    inp.addEventListener('keydown',function(e){ if(e.key==='Escape'){ inp.value=''; filtrar(); } });
+    if(clr) clr.addEventListener('click',function(){ inp.value=''; filtrar(); inp.focus(); });
+  })();
   // Drawer del menú en celular (hamburguesa + fondo)
   function _sideToggle(open){ var s=document.getElementById('side'), bd=document.getElementById('side-bd'); if(!s)return; var w=(open==null)?!s.classList.contains('open'):open; s.classList.toggle('open',w); if(bd)bd.classList.toggle('open',w); }
   (function(){ var h=document.getElementById('mham'), bd=document.getElementById('side-bd'); if(h)h.addEventListener('click',function(){ _sideToggle(); }); if(bd)bd.addEventListener('click',function(){ _sideToggle(false); }); })();
