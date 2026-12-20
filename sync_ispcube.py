@@ -322,16 +322,18 @@ def pull_cobranzas(token):
     if DRY:
         tot = sum(r["total"] for r in rows)
         print(f"💵 Cobranzas ISPcube (DRY): {len(rows)} movimientos, total ${tot:,.0f} (no escribo)"); return
-    try:
-        ya = sb_get("cobranzas_isp?select=id&limit=50000")
-        existentes = {r["id"] for r in (ya or [])}
-    except Exception:
-        existentes = set()
-    nuevos = [r for r in rows if r["id"] not in existentes]
-    for i in range(0, len(nuevos), 200):
-        try: sb_post("cobranzas_isp", nuevos[i:i+200])
-        except Exception as e: print(f"  ERROR insert cobranzas lote {i}: {e}")
-    print(f"💵 Cobranzas ISPcube: {len(nuevos)} nuevas (de {len(rows)} en 30 días)")
+    # La base saltea los ids ya cargados (ignore-duplicates) y devuelve solo los insertados. No modifica los existentes.
+    # (Antes se comparaba contra una lectura que Supabase corta en 1000 filas: un repetido hacía rechazar el lote entero.)
+    rows = [r for r in rows if r["id"] is not None]
+    nuevas, errores = 0, 0
+    for i in range(0, len(rows), 200):
+        try:
+            r = _req(SB_URL + "/rest/v1/cobranzas_isp?on_conflict=id&select=id", rows[i:i+200], "POST",
+                     sb_headers({"Prefer": "resolution=ignore-duplicates,return=representation"}))
+            nuevas += len(json.load(r) or [])
+        except Exception as e:
+            errores += 1; print(f"  ERROR insert cobranzas lote {i}: {e}")
+    print(f"💵 Cobranzas ISPcube: {nuevas} nuevas (de {len(rows)} en 30 días)" + (f" · {errores} lote(s) con error" if errores else ""))
 
 def close_tickets(token):
     # Cierra en ISPcube (estado=Cerrado, 3) los tickets que en Nexa ya terminaron su ciclo:
