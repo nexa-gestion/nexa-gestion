@@ -270,7 +270,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='sb_publishable_fR77m4-Jng6Hgbz6KVxsfw_d0Za6GOr';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.63';
+  var VER='v4.64';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -1748,18 +1748,22 @@
       email:s.email||null,calle:_domLimpio(s.calle)||null,numero:s.numero||null,piso:s.piso||null,depto:s.depto||null,barrio:s.barrio||null,domicilio_full:_domLimpio(s.domicilio_full)||null,
       lat:(s.lat!=null?s.lat:null),lng:(s.lng!=null?s.lng:null),empresa:s.empresa||null,plan_id:s.plan_id||null,tv_online:!!s.tv_online,pack_futbol:!!s.pack_futbol,
       codigo_ispcube:(s.codigo_ispcube||null),
+      codigo_ispbrain:(s.codigo_ispbrain||null),
+      cartera:(s.cartera||null),
       vendedor_id:(s.vendedor_id||null),
       estado:'prospecto',fecha_alta:new Date().toISOString().substring(0,10) };
     // Anti-duplicado: si ya existe un cliente con este DNI (INCLUSO eliminado/baja), genero la OT sobre ÉL.
     // Si estaba eliminado/baja, lo REACTIVO (vuelve a prospecto, limpio eliminado_isp_at) en vez de crear un duplicado
     // → así no choca el UNIQUE de codigo_ispcube y un ex-cliente puede reinstalarse.
     var dni=_dniUtil(s.doc_numero);
-    var buscar = dni ? sbGet('clientes?doc_numero=eq.'+encodeURIComponent(s.doc_numero)+'&select=id,numero_cliente,nombre,apellido,codigo_ispcube,estado&order=id.asc&limit=1') : Promise.resolve([]);
+    var buscar = dni ? sbGet('clientes?doc_numero=eq.'+encodeURIComponent(s.doc_numero)+'&select=id,numero_cliente,nombre,apellido,codigo_ispcube,codigo_ispbrain,cartera,estado&order=id.asc&limit=1') : Promise.resolve([]);
     return buscar.then(function(ex){
       if(Array.isArray(ex)&&ex.length){ var c=ex[0]; c._reused=true; var revivir=(c.estado==='eliminado'||c.estado==='baja'); c._reactivado=revivir;
         var upd={};
         if(revivir){ upd.estado='prospecto'; upd.eliminado_isp_at=null; upd.fecha_baja=null; if(s.plan_id) upd.plan_id=s.plan_id; upd.tv_online=!!s.tv_online; upd.pack_futbol=!!s.pack_futbol; }
         if(s.codigo_ispcube && !c.codigo_ispcube) upd.codigo_ispcube=s.codigo_ispcube;
+        if(s.codigo_ispbrain && !c.codigo_ispbrain) upd.codigo_ispbrain=s.codigo_ispbrain;
+        if(s.cartera && !c.cartera) upd.cartera=s.cartera;
         var pre = Object.keys(upd).length ? sbPatch('clientes?id=eq.'+c.id,upd) : Promise.resolve();
         return pre.then(function(){ return _crearOTdesdeSolicitud(c.id,s); }).then(function(){ return c; }); }
       return sbPost('clientes',cli).then(function(r){ var c=r&&r[0]; if(!c) throw new Error('cliente');
@@ -2145,7 +2149,8 @@
       +'<div><label class="l">Tipo de pedido</label><select id="fs-tipo"><option value="alta"'+((s.tipo_solicitud||'alta')==='alta'?' selected':'')+'>🆕 Alta nueva (instalación)</option><option value="cambio_plan"'+(s.tipo_solicitud==='cambio_plan'?' selected':'')+'>🔄 Cambio de plan / velocidad</option><option value="cambio_titularidad"'+(s.tipo_solicitud==='cambio_titularidad'?' selected':'')+'>👤 Cambio de titularidad</option></select></div>'
       +'<div><label class="l">Plan '+(s.tipo_solicitud==='cambio_plan'?'<span class="muted">(destino)</span>':'')+'</label><select id="fs-plan">'+planOpts+'</select></div>'
       +'<div><label class="l">Extras</label><div style="display:flex;gap:14px;align-items:center;height:40px"><label style="font-weight:600"><input type="checkbox" id="fs-tv"'+(s.tv_online?' checked':'')+'> TV</label><label style="font-weight:600"><input type="checkbox" id="fs-fut"'+(s.pack_futbol?' checked':'')+'> Fútbol</label></div></div>'
-      +'<div style="grid-column:1/-1"><label class="l">Código ISPcube <span class="muted">(opcional — si lo cargás, la OT queda lista para asignar sin pasar por «Cargar en ISPcube»)</span></label>'+inp('cod_isp',s.codigo_ispcube)+'</div>'
+      +'<div><label class="l">Sistema de facturación</label><select id="fs-sistema"><option value="ispcube"'+(s.cartera==='ZONA SUR'?'':' selected')+'>ISPcube (Nexa / Nor-Tel / FG)</option><option value="brain"'+(s.cartera==='ZONA SUR'?' selected':'')+'>🟦 Brain — Zona Sur</option></select></div>'
+      +'<div style="grid-column:1/-1"><label class="l" id="fs-codlbl">Código ISPcube <span class="muted">(opcional — si lo cargás, la OT queda lista para asignar sin pasar por «Cargar en ISPcube»)</span></label>'+inp('cod_isp',(s.cartera==='ZONA SUR'?s.codigo_ispbrain:s.codigo_ispcube))+'</div>'
       +'<div style="grid-column:1/-1"><label class="l">Observaciones</label><textarea id="fs-obs" style="min-height:50px">'+esc(s.observaciones||'')+'</textarea></div>'
       +'<div style="grid-column:1/-1"><label class="l">Ubicación GPS</label><div id="fs-ubic">'+ubicHtml()+'</div></div>'
       +'</div>'
@@ -2159,6 +2164,13 @@
         return '<div style="background:'+(elim?'#fef2f2;border:1px solid #fecaca':'#fff7ed;border:1px solid #fed7aa')+';border-radius:8px;padding:9px 11px;margin-top:8px;font-size:13px">'+(elim?'🗑️ <b>Este DNI ya fue cliente y está ELIMINADO de ISPcube</b> (N°'+esc(c.numero_cliente)+'). Revisá en ISPcube si quedó con <b>deuda</b> antes de reinstalar.':'⚠️ <b>Este DNI ya es cliente</b> N°'+esc(c.numero_cliente)+' '+esc((c.nombre||'')+' '+(c.apellido||''))+' ('+esc(c.estado)+'). Verificá antes de crear uno nuevo.')+'</div>'; }).join('');
     }); }
     wireUbic();
+    // Sistema ISPcube/Brain: relabela el campo código según el sistema elegido (Brain = Zona Sur, va a codigo_ispbrain)
+    (function(){ var sel=document.getElementById('fs-sistema'), lbl=document.getElementById('fs-codlbl'), inpc=document.getElementById('fs-cod_isp');
+      function sync(){ var b=sel&&sel.value==='brain';
+        if(lbl) lbl.innerHTML = b ? 'Código Brain <span class="muted">(Zona Sur · se guarda en el sistema Brain, no en ISPcube)</span>' : 'Código ISPcube <span class="muted">(opcional — si lo cargás, la OT queda lista para asignar sin pasar por «Cargar en ISPcube»)</span>';
+        if(inpc) inpc.placeholder = b ? 'Código del Brain (ej. 1064)' : ''; }
+      if(sel) sel.addEventListener('change',sync); sync();
+    })();
     function leer(){
       function v(id){ var e=document.getElementById('fs-'+id); return e?(e.type==='checkbox'?e.checked:e.value.trim()):''; }
       var o={ nombre:v('nombre'),apellido:v('apellido'),doc_numero:v('doc_numero')||null,telefono:v('telefono'),telefono_alt:v('telefono_alt')||null,
@@ -2175,7 +2187,9 @@
     // Persiste la solicitud: PATCH si ya existe, POST si es carga manual nueva (recién acá toca la base → no deja filas vacías)
     function _solPersist(o){ if(s.id) return sbPatch('solicitudes_alta?id=eq.'+s.id,o).then(function(){ Object.assign(s,o); return s; });
       return sbPost('solicitudes_alta',Object.assign({ origen:s.origen||'manual', estado:'pendiente' },o)).then(function(r){ var ns=r&&r[0]; if(!ns) throw 0; Object.assign(s,ns); return s; }); }
-    function _codIsp(){ var e=document.getElementById('fs-cod_isp'); var v=e?e.value.trim():''; if(/^\d+$/.test(v)&&v.length<6) v=('000000'+v).slice(-6); return v||null; }
+    function _sistema(){ var e=document.getElementById('fs-sistema'); return e?e.value:'ispcube'; }
+    // ISPcube: padea a 6 (006477). Brain: se guarda tal cual (los códigos Brain no llevan padding).
+    function _codIsp(){ var e=document.getElementById('fs-cod_isp'); var v=e?e.value.trim():''; if(_sistema()==='ispcube' && /^\d+$/.test(v)&&v.length<6) v=('000000'+v).slice(-6); return v||null; }
     document.getElementById('fs-close').addEventListener('click',cerrarModal);
     document.getElementById('fs-save').addEventListener('click',function(){
       var btn=this; btn.disabled=true; var o=leer();
@@ -2204,10 +2218,12 @@
           .catch(function(){ err.textContent='No se pudo guardar.'; btn.disabled=false; btn.textContent='✓ Convertir a cliente + OT'; });
         return;
       }
-      var cod=_codIsp();
+      var cod=_codIsp(); var esBrain=(_sistema()==='brain');
+      // Brain = Zona Sur: el código va a codigo_ispbrain (namespace propio, no único) + cartera; codigo_ispcube queda null → nunca choca con un código de ISPcube.
+      var _ns = esBrain ? {codigo_ispbrain:cod, codigo_ispcube:null, cartera:'ZONA SUR'} : {codigo_ispcube:cod, codigo_ispbrain:null, cartera:null};
       btn.disabled=true; btn.textContent='Creando…';
-      _solPersist(o).then(function(){ return convertirSolicitud(Object.assign({id:s.id,lat:s.lat,lng:s.lng,codigo_ispcube:cod,tipo_solicitud:(o.tipo_solicitud||s.tipo_solicitud||null)},o)); })
-        .then(function(c){ cerrarModal(); toast(c._reused?('OT creada sobre el cliente existente N° '+c.numero_cliente+' (no se duplicó) ✓'):('Cliente N° '+c.numero_cliente+' y OT creados'+(cod?' · con código ISP, lista para asignar':'')+' ✓')); vSolicitudes(); })
+      _solPersist(o).then(function(){ return convertirSolicitud(Object.assign({id:s.id,lat:s.lat,lng:s.lng,tipo_solicitud:(o.tipo_solicitud||s.tipo_solicitud||null)},o,_ns)); })
+        .then(function(c){ cerrarModal(); toast(c._reused?('OT creada sobre el cliente existente N° '+c.numero_cliente+' (no se duplicó) ✓'):('Cliente N° '+c.numero_cliente+' y OT creados'+(cod?(esBrain?' · con código Brain (Zona Sur)':' · con código ISP, lista para asignar'):'')+' ✓')); vSolicitudes(); })
         .catch(function(){ err.textContent='No se pudo completar. Revisá los datos.'; btn.disabled=false; btn.textContent='✓ Convertir a cliente + OT'; });
     });
   }
