@@ -270,7 +270,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='sb_publishable_fR77m4-Jng6Hgbz6KVxsfw_d0Za6GOr';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.64';
+  var VER='v4.65';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -1397,8 +1397,8 @@
       var raw=clState.q.replace(/[(),]/g,' ').trim();
       var toks=raw.split(/\s+/).filter(Boolean);
       // busca cada palabra en CUALQUIERA de estos campos (incluye apellido, domicilio, barrio, email, código ISP); multi-palabra = todas deben aparecer (ej "yesica espindola" o "espindola yesica")
-      var FLDS=['nombre','apellido','doc_numero','domicilio_full','barrio','telefono','precinto','caja_nap','codigo_ispcube','email'];
-      var orFor=function(t){ var l=FLDS.map(function(f){ return f+'.ilike.*'+t+'*'; }); if(/^\d+$/.test(t)){ l.push('numero_cliente.eq.'+t); l.push('codigo_ispcube.eq.'+('000000'+t).slice(-6)); } return l; };
+      var FLDS=['nombre','apellido','doc_numero','domicilio_full','barrio','telefono','precinto','caja_nap','codigo_ispcube','codigo_ispbrain','email'];
+      var orFor=function(t){ var l=FLDS.map(function(f){ return f+'.ilike.*'+t+'*'; }); if(/^\d+$/.test(t)){ l.push('numero_cliente.eq.'+t); l.push('codigo_ispcube.eq.'+('000000'+t).slice(-6)); l.push('codigo_ispbrain.eq.'+t); } return l; };
       if(toks.length<=1){ p.push('or=('+orFor(toks[0]||raw).join(',')+')'); }
       else { p.push('and=('+toks.map(function(t){ return 'or('+orFor(t).join(',')+')'; }).join(',')+')'); }
     }
@@ -2219,7 +2219,9 @@
         return;
       }
       var cod=_codIsp(); var esBrain=(_sistema()==='brain');
+      if(esBrain && !cod){ err.textContent='Falta el código Brain. Es obligatorio en Zona Sur: de ahí sale el N° de cliente (95 + código).'; return; }
       // Brain = Zona Sur: el código va a codigo_ispbrain (namespace propio, no único) + cartera; codigo_ispcube queda null → nunca choca con un código de ISPcube.
+      // El numero_cliente lo calcula el trigger de la base: 950000 + codigo_ispbrain (parlante).
       var _ns = esBrain ? {codigo_ispbrain:cod, codigo_ispcube:null, cartera:'ZONA SUR'} : {codigo_ispcube:cod, codigo_ispbrain:null, cartera:null};
       btn.disabled=true; btn.textContent='Creando…';
       _solPersist(o).then(function(){ return convertirSolicitud(Object.assign({id:s.id,lat:s.lat,lng:s.lng,tipo_solicitud:(o.tipo_solicitud||s.tipo_solicitud||null)},o,_ns)); })
