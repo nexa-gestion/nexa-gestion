@@ -94,6 +94,8 @@
       <li><a href="#faq">Preguntas frecuentes</a></li>
       <li><a href="#servicios">Servicios (trabajos fuera de internet) <span class="chip c-prox">NUEVO</span></a></li>
       <li><a href="#desconexiones">Desconexiones y bajas <span class="chip c-prox">NUEVO</span></a></li>
+      <li><a href="#zonasur">Clientes de Zona Sur (Brain) <span class="chip c-prox">NUEVO</span></a></li>
+      <li><a href="#diavisita">Día de instalación: activar / desactivar <span class="chip c-prox">NUEVO</span></a></li>
       <li><a href="#versiones">Control de versiones del manual</a></li>
     </ol>
   </section>
@@ -458,12 +460,37 @@
     <div class="nota">El canal se empezó a registrar en <b>diciembre 2026</b>; las solicitudes anteriores figuran como "(sin dato)". La columna <b>Pagando</b> depende del sync de pagos de ISPcube, así que tarda: se lee mejor con uno o dos meses de atraso. El estudio cuenta <b>solo altas</b> (no cambios de plan ni de titularidad).</div>
   </section>
 
+  <!-- ZONA SUR (BRAIN) -->
+  <section class="seccion" id="zonasur">
+    <h2>14 · Clientes de Zona Sur (Brain)</h2>
+    <p>La red del <b>sur</b> (la que compramos, ex-Pintos) se factura en <b>otro sistema (Brain)</b>, no en ISPcube. En el panel todos siguen siendo clientes de <b>Nexa</b>; lo único que cambia es el <b>sistema de facturación</b> con el que se manejan. Por eso un cliente de Zona Sur y uno de ISPcube <b>pueden tener el mismo número</b> y hay que distinguirlos bien al cargarlos.</p>
+
+    <h3>Al cargar / convertir un cliente</h3>
+    <div class="step"><div class="n">1</div><div class="x">En el alta (o al convertir una solicitud) aparece el campo <b>«Sistema de facturación»</b> con dos opciones: <b>ISPcube</b> (Nexa / Nor-Tel / FG — lo normal) y <b>🟦 Brain — Zona Sur</b>.</div></div>
+    <div class="step"><div class="n">2</div><div class="x">Si el cliente es de la red del sur, elegí <b>Brain — Zona Sur</b> y cargá el <b>Código Brain</b> (el número que tiene el cliente en Brain). En Zona Sur ese código es <b>obligatorio</b>.</div></div>
+    <div class="step"><div class="n">3</div><div class="x">El sistema le arma solo el <b>N° de cliente</b> poniéndole <b>95 adelante del código</b>. Ejemplo: código Brain <b>1064</b> → N° de cliente <b>951064</b>. Así, cuando busques, lo encontrás por el código de Brain.</div></div>
+    <div class="nota">⚠️ <b>No confundas el sistema.</b> Si el cliente es de ISPcube, dejá <b>ISPcube</b> (toma su código de ISPcube). Solo los de la red del sur van en <b>Brain</b>. Elegir mal mezcla los dos padrones.</div>
+
+    <h3>Cómo buscar un cliente de Zona Sur</h3>
+    <p>En <b>Clientes</b> podés buscar por <b>nombre, apellido, DNI, N° de cliente, código ISPcube o código Brain</b>. Escribiendo <b>1064</b> (el código de Brain) te trae a ese cliente. Arriba de la lista hay un filtro <b>«carteras»</b> para ver <b>solo Zona Sur</b> o <b>solo Nexa</b>.</p>
+  </section>
+
+  <!-- DÍA DE INSTALACIÓN -->
+  <section class="seccion" id="diavisita">
+    <h2>15 · Día de instalación: activar / desactivar</h2>
+    <p>El formulario público de alta puede pedirle (o no) al cliente que <b>elija el día y la franja</b> de la visita. Esto se prende y se apaga desde el panel, sin tocar código.</p>
+    <div class="step"><div class="n">1</div><div class="x">Andá a <b>Configuración → pestaña «📅 Solicitud»</b>.</div></div>
+    <div class="step"><div class="n">2</div><div class="x">El switch <b>«El cliente elige el día»</b>: <b>activado</b> = el cliente elige día y franja al pedir el alta. <b>Desactivado</b> = no elige nada y se le avisa que <b>el equipo lo coordina por teléfono</b>.</div></div>
+    <div class="nota">Sirve cuando hay <b>muchas instalaciones pendientes</b> y no se quiere comprometer un día (así el cliente después no reclama "yo quería tal día"). Se puede volver a activar cuando la agenda se ponga al día. La orden entra sin fecha y la agenda el admin.</div>
+  </section>
+
   <!-- 10. CONTROL DE VERSIONES -->
   <section class="seccion" id="versiones">
-    <h2>13 · Control de versiones del manual</h2>
+    <h2>16 · Control de versiones del manual</h2>
     <p>Este manual se actualiza junto con el sistema. Cada cambio importante queda anotado acá.</p>
     <table>
       <tr><th>Manual</th><th>Sistema</th><th>Fecha</th><th>Qué cambió</th></tr>
+      <tr><td>v5</td><td>v4.66</td><td>23-12-2026</td><td><b>Clientes de Zona Sur (Brain):</b> al cargar/convertir un cliente ahora se elige el <b>Sistema de facturación</b> (ISPcube o 🟦 Brain — Zona Sur). Los de Zona Sur guardan su <b>código Brain</b> (obligatorio) y el sistema les arma el <b>N° de cliente parlante</b> poniéndoles <b>95 adelante</b> del código (ej. código 1064 → N° 951064), así se buscan por el código de Brain. El buscador de Clientes ahora también encuentra por código Brain. <b>Switch del día de instalación:</b> en <b>Config → 📅 Solicitud</b> se puede <b>activar o desactivar</b> que el cliente elija el día/franja en el formulario público; desactivado, se le avisa que el equipo coordina por teléfono (útil con muchas instalaciones pendientes).</td></tr>
       <tr><td>v4</td><td>v4.47</td><td>10-12-2026</td><td>Nueva opción <b>Vecino</b> en "¿cómo nos conoció?" del formulario de alta. El canal ahora se ve en la <b>ficha del cliente</b> (tarjeta Solicitud). Y se agregó <b>Informes → 📈 Estudio de ventas</b>: informe entre fechas de cómo llegan los clientes, con conversión (instaladas / pagando), gráfico de torta por canal, tabla por canal y por vendedor, y export CSV. <i>(El manual venía sin actualizar desde v1.50; esta entrada documenta solo lo nuevo de ventas/solicitudes.)</i></td></tr>
       <tr><td>v3</td><td>v1.50</td><td>21-06-2026</td><td>Dos módulos nuevos documentados: <b>Servicios</b> (trabajos fuera de internet, con stock propio; ahora se pueden <b>editar horarios y materiales y eliminar órdenes incluso ya finalizadas</b>, devolviendo el material a stock) y <b>Desconexiones y bajas</b> (lista de cortes por cuadrilla con columnas y filtros, <b>compromiso de pago</b> de 7/3 días desde la app del técnico, "ya pagó verificado", y salida automática cuando el cliente queda en deuda 0). Además: el <b>dashboard</b> ahora suma los cortes de desconexión por cuadrilla por día y se puede hacer clic en cada trabajo o corte para ver su detalle.</td></tr>
       <tr><td>v2</td><td>v0.91</td><td>13-06-2026</td><td>Nuevo módulo <b>Vendedores y comisiones</b> (links por vendedor, cuenta corriente, pagos con comprobante, acceso del vendedor). Además: dashboard "Operación por día", buscadores en Órdenes/Validación/Solicitudes, botón Rechazar en la app del técnico, detalle de stock por material, módulo Actividad y panel responsive en celular.</td></tr>
@@ -473,7 +500,7 @@
   </section>
 
   <footer>
-    Sistema de Gestión Nexa · Manual v4 (sistema v4.47) · Generado para capacitación del equipo.
+    Sistema de Gestión Nexa · Manual v5 (sistema v4.66) · Generado para capacitación del equipo.
   </footer>
 </div>
 
