@@ -342,6 +342,12 @@
     h += '</div>';
 
     // ── 6) Día + franja horaria de la visita ──
+    // Switch config_comercial.pedir_dia_visita: si está en false, el cliente NO elige día
+    // (lo coordina el equipo) → evita reclamos de "yo quería tal día" cuando estamos atrasados.
+    if(CONFIG && CONFIG.pedir_dia_visita === false){
+      h += '<div class="card"><div class="label">📅 Coordinación de la visita</div>';
+      h += '<div class="hint">Nuestro equipo te va a llamar para coordinar el día y el horario de la instalación.</div></div>';
+    } else {
     h += '<div class="card">';
     h += '<div class="label">¿Qué día querés la visita? <span class="req">*</span></div>';
     h += '<select id="dia"><option value="">— Elegí el día —</option>';
@@ -359,6 +365,7 @@
     });
     h += '</div>';
     h += '</div>';
+    }
 
     // ── 7) ¿Cómo nos conociste? (solo en link general; con vendedor el alta ya queda atribuida a él) ──
     if(!VENDEDOR){
@@ -470,8 +477,10 @@
     if(esCambio) f.yaCliente=true;
     if(!f.calle || !f.numero){ err.textContent='Completá calle y número.'; return; }
     if(!f.plan_id && !f.plan_texto){ err.textContent='Elegí un plan de internet.'; return; }
-    if(!f.diaPref){ err.textContent='Elegí el día en que querés la visita.'; return; }
-    if(!f.franjaPref){ err.textContent='Elegí la franja horaria (mañana o tarde).'; return; }
+    if(!(CONFIG && CONFIG.pedir_dia_visita === false)){
+      if(!f.diaPref){ err.textContent='Elegí el día en que querés la visita.'; return; }
+      if(!f.franjaPref){ err.textContent='Elegí la franja horaria (mañana o tarde).'; return; }
+    }
     if(_sabTarde(f.diaPref, f.franjaPref)){ err.textContent='Los sábados solo hay visitas a la mañana. Elegí la mañana u otro día.'; render(); return; }
     var _frObj=FRANJAS.filter(function(x){return x.id===f.franjaPref;})[0];
     if(_frObj && libreFranja(f.diaPref,_frObj)<=0){ err.textContent='Esa franja se completó recién. Elegí otro día u otra franja.'; render(); return; }
@@ -495,7 +504,7 @@
       telefono:f.telefono, telefono_alt:f.telefono_alt||null,
       email:f.email, calle:f.calle, numero:f.numero, piso:f.piso||null, depto:f.depto||null,
       barrio:barrio, empresa:empresaDeBarrio(f.barrio)||null, domicilio_full:domFull,
-      observaciones:[f.referencia, gps.desc?('Cómo llegar: '+gps.desc):'', f._telExtra||'', 'Visita pedida: '+f.diaPref+' '+frLbl].filter(Boolean).join(' · ')||null,
+      observaciones:[f.referencia, gps.desc?('Cómo llegar: '+gps.desc):'', f._telExtra||'', (f.diaPref?('Visita pedida: '+f.diaPref+' '+frLbl):'')].filter(Boolean).join(' · ')||null,
       lat:gps.lat, lng:gps.lng, plan_id:planId, plan_texto:planTexto,
       tv_online:!!f.tv, pack_futbol:!!f.futbol,
       ya_es_cliente:!!f.yaCliente, numero_cliente_existente:(f.yaCliente?(f.numCli||null):null),

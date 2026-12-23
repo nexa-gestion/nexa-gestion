@@ -270,7 +270,7 @@
   var SB_URL='https://xlfntplfhdjoqrofhcwe.supabase.co';
   var SB_KEY='sb_publishable_fR77m4-Jng6Hgbz6KVxsfw_d0Za6GOr';
   var H={ 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY };
-  var VER='v4.65';
+  var VER='v4.66';
   var _DUR_MAX_MS=6*3600000; // tope de tiempo "en domicilio" confiable: arriba de 6h = OT dejada abierta / cerrada tarde, no se cuenta
   var _ALARM_MS=2*3600000; // una OT en curso más de 2h = alarma (técnico se olvidó de cerrarla)
   // Íconos SVG "del rubro" (no emojis de cartón). Caja NAP = caja de distribución de fibra con bocas; ONU = equipo del cliente con antena.
@@ -9042,11 +9042,33 @@ var _OC_BARRIOS=[{"id":1921,"nombre":"Las Tacuaritas","rings":[[[-27.400461,-55.
   function _cfgReloadRef(){ sbGet('barrios?select=*&order=nombre').then(function(d){ if(d)REF.barrios=d; }); sbGet('empresas?select=*&order=nombre').then(function(d){ if(d)REF.empresas=d; }); sbGet('planes?select=*&order=bajada_mbps').then(function(d){ if(d)REF.planes=d; }); }
   function vConfig(){
     var t=_cfgState.tab||'barrios';
-    var tabs=[['barrios','📍 Barrios'],['planes','💲 Planes / Servicios'],['empresas','🏢 Empresas']];
+    var tabs=[['barrios','📍 Barrios'],['planes','💲 Planes / Servicios'],['empresas','🏢 Empresas'],['solicitud','📅 Solicitud']];
     view.innerHTML='<h1>⚙️ Configuración</h1><p class="sub">Barrios, planes/servicios que se ofrecen en la solicitud pública, y empresas.</p>'
       +'<div class="toolbar" style="gap:6px">'+tabs.map(function(x){return '<button class="btn '+(t===x[0]?'btn-pri':'btn-2')+' cfg-tab" data-t="'+x[0]+'">'+x[1]+'</button>';}).join('')+'</div><div id="cfg-body"></div>';
     Array.prototype.forEach.call(view.querySelectorAll('.cfg-tab'),function(b){ b.addEventListener('click',function(){ _cfgState.tab=b.getAttribute('data-t'); vConfig(); }); });
-    if(t==='planes') _cfgPlanes(); else if(t==='empresas') _cfgEmpresas(); else _cfgBarrios();
+    if(t==='planes') _cfgPlanes(); else if(t==='empresas') _cfgEmpresas(); else if(t==='solicitud') _cfgSolicitud(); else _cfgBarrios();
+  }
+  // ── Solicitud pública: ajustes ──
+  function _cfgSolicitud(){
+    var b=document.getElementById('cfg-body'); b.innerHTML='<div class="muted" style="font-size:13px">Cargando…</div>';
+    sbGet('config_comercial?id=eq.1&select=pedir_dia_visita').then(function(d){
+      var cfg=(Array.isArray(d)&&d[0])||{}; var on=(cfg.pedir_dia_visita!==false);
+      function lbl(v){ return v?'✅ El cliente elige el día':'🚫 El cliente NO elige el día (lo coordina el equipo)'; }
+      b.innerHTML='<div class="card" style="max-width:660px">'
+        +'<div style="font-weight:800;font-size:15px;margin-bottom:6px">📅 Día de instalación en la solicitud pública</div>'
+        +'<p class="muted" style="font-size:13px;margin:0 0 12px">Con el switch <b>activado</b>, el cliente elige día y franja al pedir el alta. <b>Desactivado</b>, no elige nada y se le avisa que el equipo lo coordina por teléfono (útil cuando hay muchas instalaciones pendientes y no se quiere comprometer un día).</p>'
+        +'<label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:700"><input type="checkbox" id="cfg-pdv"'+(on?' checked':'')+' style="width:20px;height:20px"><span id="cfg-pdv-lbl">'+lbl(on)+'</span></label>'
+        +'<div id="cfg-pdv-msg" class="muted" style="font-size:12px;margin-top:8px"></div></div>';
+      var cb=document.getElementById('cfg-pdv');
+      cb.addEventListener('change',function(){
+        var chk=cb.checked; cb.disabled=true;
+        var msg=document.getElementById('cfg-pdv-msg'); msg.textContent='Guardando…';
+        sbPatch('config_comercial?id=eq.1',{pedir_dia_visita:chk}).then(function(){
+          document.getElementById('cfg-pdv-lbl').textContent=lbl(chk); msg.textContent='Guardado ✓';
+          toast(chk?'Activado: el cliente elige el día':'Desactivado: el equipo coordina el día');
+        }).catch(function(){ msg.textContent='No se pudo guardar.'; cb.checked=!chk; }).then(function(){ cb.disabled=false; });
+      });
+    }).catch(function(){ b.innerHTML='<div class="center" style="color:var(--rojo)">No se pudo cargar.</div>'; });
   }
   // ── Barrios ──
   function _cfgBarrios(){
